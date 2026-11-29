@@ -93,9 +93,11 @@ rpmbuild -ba bose-connect.spec
 # → ~/rpmbuild/RPMS/x86_64/bose-connect-{gui,cli}-<version>-1.fc44.x86_64.rpm
 ```
 
-On COPR, the project needs "Enable internet access during builds",
-and a new build takes the raw URL of the spec on `main`, which COPR
-downloads together with the tarball it names:
+The COPR project is `airvzxf/bose-connect`, with the
+`fedora-44-x86_64` and `fedora-44-aarch64` chroots. It needs "Enable
+internet access during builds", and a new build takes the raw URL of
+the spec on `main`, which COPR downloads together with the tarball it
+names:
 
 ```bash
 copr-cli build bose-connect \

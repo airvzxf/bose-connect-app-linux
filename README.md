@@ -223,9 +223,19 @@ and the command line tool:
 sudo apt install ./bose-connect_*.deb
 ```
 
+On Fedora 44, enable the [COPR repository][copr] and install the
+package you need:
+
+```bash
+sudo dnf copr enable airvzxf/bose-connect
+sudo dnf install bose-connect-gui   # the GTK 4 window
+sudo dnf install bose-connect-cli   # the command line tool
+```
+
 The recipes live in `packaging/`; see `packaging/README.md`.
 
 [latest-release]: https://github.com/airvzxf/bose-connect-app-linux/releases/latest
+[copr]: https://copr.fedorainfracloud.org/coprs/airvzxf/bose-connect/
 
 ### Dependencies
 
