@@ -6,6 +6,16 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+### Fixed
+
+* CLI: `--disconnect-device` with this computer's own address no
+  longer fails with "connection reset by peer" after a QC35 II obeyed
+  it; the result is checked with BlueZ instead. A disconnect of
+  another source is now really checked (the source has to read as
+  disconnected), and the link is opened again for that check when the
+  headphones closed it. A lost link is never retried on the same
+  socket.
+
 ## [0.8.0][] - 2026-11-28
 
 ### Added

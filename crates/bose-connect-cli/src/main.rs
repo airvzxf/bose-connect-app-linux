@@ -17,8 +17,9 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use bose_connect::protocol::language_from_arg;
 use bose_connect::{
-    BdAddr, BoseDevice, BoseError, DeviceStatus, DevicesConnected, EqBand, ImmersiveAudio,
-    MediaKey, NoiseCancelling, PartyMode, PromptLanguage, SelfVoice, ShortcutAction, VP_ENABLE_BIT,
+    AudioState, BdAddr, BoseDevice, BoseError, DeviceStatus, DevicesConnected, EqBand,
+    ImmersiveAudio, MediaKey, NoiseCancelling, PartyMode, PromptLanguage, SelfVoice,
+    ShortcutAction, VP_ENABLE_BIT,
 };
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::{ArgGroup, Parser, ValueHint};
@@ -550,9 +551,11 @@ fn dispatch(cli: Cli) -> Result<()> {
         do_paired_op_verify(&mut device, "connect", addr, |d, a| d.connect_device(a))?;
     } else if let Some(addr) = cli.disconnect_device.as_deref() {
         let addr = parse_address(addr)?;
-        do_paired_op_verify(&mut device, "disconnect", addr, |d, a| {
-            d.disconnect_device(a)
-        })?;
+        let reopen = || match cli.channel {
+            Some(channel) => BoseDevice::open_channel(&cli.address, channel),
+            None => BoseDevice::open(&cli.address),
+        };
+        do_disconnect_verify(&mut device, addr, &cli.address, reopen)?;
     } else if let Some(addr) = cli.remove_device.as_deref() {
         let addr = parse_address(addr)?;
         do_paired_op_verify(&mut device, "remove", addr, |d, a| d.remove_device(a))?;
@@ -1026,8 +1029,8 @@ fn do_paired_devices(device: &mut BoseDevice) -> Result<()> {
     Ok(())
 }
 
-/// Run one of the paired-device operations (connect / disconnect /
-/// remove) and verify the effect took place by re-querying
+/// Run one of the paired-device operations (connect / remove) and
+/// verify the effect took place by re-querying
 /// `get_paired_devices` afterwards. This is the A4 layer: the
 /// header-based reply check at the protocol level (A2) tells us the
 /// device didn't return an error, but the device may have
@@ -1070,8 +1073,11 @@ where
             }
             Err(e) => {
                 // An ERROR packet is the device's answer; asking again
-                // gets the same one.
-                if attempt < MAX_ATTEMPTS && !matches!(e, BoseError::DeviceError { .. }) {
+                // gets the same one. A lost link cannot carry a retry.
+                if attempt < MAX_ATTEMPTS
+                    && !matches!(e, BoseError::DeviceError { .. })
+                    && !is_link_lost(&e)
+                {
                     eprintln!(
                         "[paired-op:{op}] attempt {attempt}/{MAX_ATTEMPTS}: protocol error: {e}; retrying in {RETRY_BACKOFF:?}"
                     );
@@ -1087,7 +1093,7 @@ where
         // Protocol said OK — verify the device's internal state
         // actually changed.
         let after = snapshot_paired_addresses(device)?;
-        if op == "connect" && !wait_until_connected(device, address) {
+        if op == "connect" && !wait_for_status(device, address, true).unwrap_or(false) {
             if attempt < MAX_ATTEMPTS {
                 eprintln!(
                     "[paired-op:{op}] attempt {attempt}/{MAX_ATTEMPTS}: protocol OK but the device is not connected; retrying"
@@ -1125,18 +1131,137 @@ where
     unreachable!("loop returns or continues")
 }
 
-/// Poll the headphones' own view of `address` for a few seconds until it
-/// reads as connected (the NC 700 never sends a final result for a connect).
-fn wait_until_connected(device: &mut BoseDevice, address: BdAddr) -> bool {
-    for _ in 0..5 {
-        if let Ok(info) = device.device_info(address) {
-            if info.status != DeviceStatus::Disconnected {
-                return true;
+/// Disconnect `address` from the headphones at `headset` and check that
+/// it really dropped.
+///
+/// When `address` is this computer, the headphones close the control
+/// link as soon as they obey (QC35 II, firmware 4.8.1: the read fails
+/// with "connection reset by peer" 0.1 s after the request). That reset
+/// is the expected outcome, not an error: BlueZ is asked instead,
+/// because reopening the link would connect this computer again.
+///
+/// For any other address, the headphones' own view is polled with
+/// `device_info` until the address reads as disconnected. A QC35 II
+/// (firmware 4.8.1) whose link to this computer was opened shortly
+/// before also resets that link about 50 ms after disconnecting another
+/// source; the link is then opened again with `reopen` for the check.
+fn do_disconnect_verify<R>(
+    device: &mut BoseDevice,
+    address: BdAddr,
+    headset: &str,
+    reopen: R,
+) -> Result<()>
+where
+    R: Fn() -> Result<BoseDevice, BoseError>,
+{
+    const MAX_ATTEMPTS: usize = 3;
+    const RETRY_BACKOFF: Duration = Duration::from_secs(1);
+
+    let canonical = format_address(&address);
+    eprintln!("[paired-op:disconnect] target = {canonical}");
+
+    if device.device_info(address)?.status == DeviceStatus::This {
+        match device.disconnect_device(address) {
+            Ok(()) => eprintln!("[paired-op:disconnect] protocol OK"),
+            Err(e) if is_link_lost(&e) => {
+                eprintln!("[paired-op:disconnect] the headphones closed the link to this computer")
             }
+            Err(e) => bail!("disconnect {canonical} failed: {e}"),
+        }
+        for _ in 0..10 {
+            if matches!(bluez::audio_state(headset), Ok(AudioState::Disconnected)) {
+                eprintln!("[paired-op:disconnect] verified: BlueZ reports {headset} disconnected");
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        bail!("disconnect {canonical}: the request was sent but BlueZ still reports {headset} connected");
+    }
+
+    for attempt in 1..=MAX_ATTEMPTS {
+        match device.disconnect_device(address) {
+            Ok(()) => {
+                eprintln!("[paired-op:disconnect] attempt {attempt}/{MAX_ATTEMPTS}: protocol OK");
+            }
+            Err(BoseError::Io(ref io)) if io.kind() == std::io::ErrorKind::TimedOut => {
+                eprintln!(
+                    "[paired-op:disconnect] attempt {attempt}/{MAX_ATTEMPTS}: no final result; checking the device"
+                );
+            }
+            Err(e) => {
+                if attempt < MAX_ATTEMPTS
+                    && !matches!(e, BoseError::DeviceError { .. })
+                    && !is_link_lost(&e)
+                {
+                    eprintln!(
+                        "[paired-op:disconnect] attempt {attempt}/{MAX_ATTEMPTS}: protocol error: {e}; retrying in {RETRY_BACKOFF:?}"
+                    );
+                    std::thread::sleep(RETRY_BACKOFF);
+                    continue;
+                }
+                bail!("disconnect {canonical} failed: {e}");
+            }
+        }
+        let mut disconnected = wait_for_status(device, address, false);
+        if let Err(ref e) = disconnected {
+            eprintln!("[paired-op:disconnect] the link closed ({e}); opening it again to check");
+            *device = reopen().with_context(|| format!("failed to open {headset} again"))?;
+            disconnected = wait_for_status(device, address, false);
+        }
+        if disconnected? {
+            eprintln!(
+                "[paired-op:disconnect] verified state change after {attempt}/{MAX_ATTEMPTS} attempts"
+            );
+            return Ok(());
+        }
+        if attempt < MAX_ATTEMPTS {
+            eprintln!(
+                "[paired-op:disconnect] attempt {attempt}/{MAX_ATTEMPTS}: protocol OK but the device is still connected; retrying"
+            );
+            std::thread::sleep(RETRY_BACKOFF);
+        }
+    }
+    bail!("disconnect {canonical}: the device acknowledged the request but is still connected")
+}
+
+/// The control link itself is gone: the same socket cannot carry a
+/// retry or any further request.
+fn is_link_lost(e: &BoseError) -> bool {
+    use std::io::ErrorKind;
+    match e {
+        BoseError::Io(io) => matches!(
+            io.kind(),
+            ErrorKind::ConnectionReset
+                | ErrorKind::ConnectionAborted
+                | ErrorKind::NotConnected
+                | ErrorKind::BrokenPipe
+                | ErrorKind::UnexpectedEof
+        ),
+        BoseError::ShortRead { .. } => true,
+        _ => false,
+    }
+}
+
+/// Poll the headphones' own view of `address` for a few seconds until it
+/// reads as connected (`connected`) or disconnected (the NC 700 never
+/// sends a final result for a connect). Stops at once with the error
+/// when the link itself is lost.
+fn wait_for_status(
+    device: &mut BoseDevice,
+    address: BdAddr,
+    connected: bool,
+) -> Result<bool, BoseError> {
+    for _ in 0..5 {
+        match device.device_info(address) {
+            Ok(info) if (info.status != DeviceStatus::Disconnected) == connected => {
+                return Ok(true)
+            }
+            Err(e) if is_link_lost(&e) => return Err(e),
+            _ => {}
         }
         std::thread::sleep(Duration::from_secs(1));
     }
-    false
+    Ok(false)
 }
 
 fn snapshot_paired_addresses(
@@ -1163,7 +1288,6 @@ fn verify_paired_change(
                 Err("connect accepted by protocol but address is not in the post-snapshot")
             }
         }
-        "disconnect" => Ok(()),
         "remove" => {
             if !after.contains(&address.b) {
                 Ok(())
@@ -1406,6 +1530,22 @@ fn describe_music(status: &bose_connect::MusicStatus) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn link_lost_errors_are_not_retried() {
+        use std::io::{Error, ErrorKind};
+        for kind in [
+            ErrorKind::ConnectionReset,
+            ErrorKind::NotConnected,
+            ErrorKind::BrokenPipe,
+        ] {
+            assert!(is_link_lost(&BoseError::Io(Error::from(kind))), "{kind:?}");
+        }
+        assert!(!is_link_lost(&BoseError::Io(Error::from(
+            ErrorKind::TimedOut
+        ))));
+        assert!(!is_link_lost(&BoseError::AckMismatch));
+    }
+
     #[test]
     fn music_status_report() {
         let status = bose_connect::MusicStatus {

@@ -558,6 +558,24 @@ until the volume was touched.
 < 04 02 07 07 21 <addr>  05 01 …  04 02 06 06 <addr>     # QC35 II
 ```
 
+Verified on a QC35 II, firmware 4.8.1 (2026-11-30):
+
+* Disconnecting this computer (the address marked `!` in the paired
+  list) closes the control link about 0.1 s after the request, before
+  any reply: the next read fails with "connection reset by peer". The
+  command did its job; BlueZ reports the headphones disconnected about
+  2 to 4 s later.
+* Disconnecting another source (the phone) right after this computer
+  reconnected to the headphones also closes the control link, about
+  50 ms after `04 02 07 07 21 <addr>`. Opening a new control link at
+  once works, and `04 05 01 06 <addr>` then reports the source as
+  disconnected. When this computer was already connected, the link
+  stays open.
+
+`--disconnect-device` therefore checks the result itself: with
+BlueZ when the target is this computer, and otherwise with
+`device_info`, opening the link again when the headphones closed it.
+
 ### `04 03` forget a source — `remove_device(address)`
 
 ```text
