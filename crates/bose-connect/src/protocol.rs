@@ -33,7 +33,7 @@ use crate::io::BoseIo;
 use crate::types::{
     AutoOff, BdAddr, Device, DeviceStatus, DevicesConnected, EqBand, EqualizerBand, ImmersiveAudio,
     MediaKey, MusicStatus, NoiseCancelling, NoiseCancellingFavorites, NoiseCancellingSteps,
-    Notification, Pairing, PartyMode, PlayState, PromptLanguage, SelfVoice, ShortcutAction,
+    Notification, Pairing, PartyMode, PlayState, PromptLanguage, SelfVoice, ShortcutAction, Volume,
     MAX_AUDIO_MODES, MAX_NAME_PACK_LEN_HELPER, MAX_NUM_DEVICES, NC700_HEADPHONES,
     NOISE_CANCELLING_0C, NOISE_CANCELLING_14, NOISE_CANCELLING_20, QC45_HEADPHONES,
     QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II, VP_ENABLE_BIT,
@@ -148,6 +148,11 @@ const SET_SELF_VOICE_SEND: [u8; 6] = [0x01, 0x0b, 0x02, 0x02, 0x01, 0x00];
 /// device-specific, see [`set_volume`] for what `max` means on each
 /// device.
 const SET_VOLUME_SEND_PREFIX: [u8; 4] = [0x05, 0x05, 0x02, 0x01];
+
+/// `get_volume` request — subsystem 0x05, opcode 0x05, command 0x01
+/// (GET), length 0x00. The reply has the same `[max, level]` payload
+/// as the [`set_volume`] reply.
+const GET_VOLUME_SEND: [u8; 4] = [0x05, 0x05, 0x01, 0x00];
 
 /// Media-key request — subsystem 0x05, opcode 0x03, operator 0x05,
 /// length 0x01, payload = media key code. Keys:
@@ -555,6 +560,24 @@ pub fn set_volume<I: BoseIo>(io: &mut I, level: u8) -> BoseResult<u8> {
         return Err(unconfirmed(level, echo));
     }
     Ok(max)
+}
+
+/// No C counterpart (see the packet-constant comment above). Reads the
+/// volume of the source that feeds the device now.
+///
+/// The device answers `[0x05, 0x05, 0x03, 0x02, max, level]`, the same
+/// payload as the [`set_volume`] reply. The level belongs to the active
+/// source: each source has its own. Verified on a SoundLink Color II,
+/// firmware 4.0.1: `> 05 05 01 00` returns `< 05 05 03 02 64 3c`
+/// (level 60 of 100). Without a source it answers ERROR
+/// `05 05 04 01 07`, which comes back as [`BoseError::DeviceError`].
+pub fn get_volume<I: BoseIo>(io: &mut I) -> BoseResult<Volume> {
+    io.bose_send(&GET_VOLUME_SEND)?;
+    let payload = read_response(io, GET_VOLUME_SEND[0], GET_VOLUME_SEND[1])?;
+    let [max, level] = payload[..] else {
+        return Err(BoseError::AckMismatch);
+    };
+    Ok(Volume { level, max })
 }
 
 /// No C counterpart (see the packet-constant comment above). Sends a media transport key

@@ -862,9 +862,12 @@ With the laptop as the active source, playback paused, and the laptop's
 and the headphones' own controls kept working. With the phone as the
 active source, nothing happened. The CLI refuses `01` on the QC45 too.
 
-### `05 05` volume — `set_volume(level)`
+### `05 05` volume — `get_volume()`, `set_volume(level)`
 
 ```text
+> 05 05 01 00
+< 05 05 03 02 mm vv     # GET: volume vv of mm, for the active source
+< 05 05 04 01 07        # ERROR: no source (SoundLink Color II)
 > 05 05 02 01 xx
 < 05 05 03 02 mm xx     # mm: top of the scale, xx: the level now set
 < 05 05 04 01 06        # ERROR: out of range
@@ -881,6 +884,17 @@ battery. Devices treat it differently:
 
 The original note gave the QC35 range as `00 <= xx <= 18`; `19` is
 accepted too. Each source seems to keep its own volume.
+
+The GET reads the volume of the source that plays now; each source
+keeps its own. Verified on 2026-12-01 with this computer as the source:
+
+* QC35 II, firmware 4.8.1: `> 05 05 01 00` returns
+  `< 05 05 03 02 19 0c` (12 of 25; the system volume was 50 %).
+* QC Ultra, firmware 1.6.7: `> 05 05 01 00` returns
+  `< 05 05 03 02 1f 0b` (11 of 31; the system volume was 35 %).
+* SoundLink Color II, firmware 4.0.1: `> 05 05 01 00` returns
+  `< 05 05 03 02 64 3c` (60 of 100). A SoundLink Color II without a
+  source answers `< 05 05 04 01 07`.
 
 SoundLink Color II capture:
 
