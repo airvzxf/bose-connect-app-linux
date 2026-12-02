@@ -384,6 +384,10 @@ fn activate(
     // device queue below, so a slow device never delays a page
     // switch.
     let (device_tx, device_rx) = flume::unbounded::<AppMsg>();
+    // The newest volume the slider asked for and the device has not
+    // been sent yet; at most one `SetVolume` waits in the queue.
+    let pending_volume: std::rc::Rc<std::cell::Cell<Option<u8>>> = Default::default();
+    let front_volume = pending_volume.clone();
     let front_model = model_for_pump.clone();
     let front_render = render_state.clone();
     glib::MainContext::default().spawn_local(async move {
@@ -406,6 +410,24 @@ fn activate(
                     handle.rebuild();
                 }
             }
+            if let AppMsg::SetVolume(level) = msg {
+                // The slider already shows the level: keep the model in
+                // step, so the answer does not redraw the page (a redraw
+                // takes the keyboard focus away from the slider).
+                if let Some(volume) = front_model
+                    .borrow_mut()
+                    .snapshot
+                    .as_mut()
+                    .and_then(|s| s.volume.as_mut())
+                {
+                    volume.level = level;
+                }
+                // Only the newest level waits for the device, which
+                // takes about 0.6 s per request.
+                if front_volume.replace(Some(level)).is_some() {
+                    continue;
+                }
+            }
             let _ = device_tx.send(msg);
         }
     });
@@ -418,6 +440,13 @@ fn activate(
     let pump_tx = tx.clone();
     glib::MainContext::default().spawn_local(async move {
         while let Ok(msg) = device_rx.recv_async().await {
+            let msg = match msg {
+                AppMsg::SetVolume(_) => match pending_volume.take() {
+                    Some(level) => AppMsg::SetVolume(level),
+                    None => continue,
+                },
+                msg => msg,
+            };
             // Capture the state *before* applying the message so
             // we know whether what the window shows changed.
             let prev = Shown::of(&pump_model.borrow());
@@ -455,7 +484,8 @@ fn activate(
             // A failed setter leaves the snapshot as it was, but the
             // widget the user touched already shows the new value:
             // redraw to put it back.
-            let device_failed = matches!(outcome, Outcome::Snapshot(Err(_)));
+            let device_failed =
+                matches!(outcome, Outcome::Snapshot(Err(_)) | Outcome::Volume(Err(_)));
             let reconnect = {
                 let mut guard = pump_model.borrow_mut();
                 let address = guard.active_address();
@@ -1125,6 +1155,8 @@ enum Outcome {
         restart: Option<anyhow::Result<bool>>,
     },
     Text(anyhow::Result<String>),
+    /// The volume just set, and the top of the device's scale.
+    Volume(anyhow::Result<bose_connect::Volume>),
 }
 
 impl Outcome {
@@ -1134,7 +1166,7 @@ impl Outcome {
             Outcome::Unit(r) => r.and_then(|()| anyhow::bail!("no snapshot returned")),
             Outcome::Party { result, .. } => result.map(|b| *b),
             Outcome::Music(_, r) => r.and_then(|_| anyhow::bail!("no snapshot returned")),
-            Outcome::Devices(_) | Outcome::Text(_) | Outcome::None => {
+            Outcome::Devices(_) | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
                 anyhow::bail!("no device call was made")
             }
         }
@@ -1146,7 +1178,7 @@ impl Outcome {
             Outcome::Unit(r) => r,
             Outcome::Party { result, .. } => result.map(|_| ()),
             Outcome::Music(_, r) => r.map(|_| ()),
-            Outcome::Devices(_) | Outcome::Text(_) | Outcome::None => {
+            Outcome::Devices(_) | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
                 anyhow::bail!("no device call was made")
             }
         }
@@ -1206,7 +1238,7 @@ fn call_service(service: &Arc<dyn DeviceService>, msg: &AppMsg, quiet_mode: bool
         M::SetVoicePrompts(on) => snap(service.set_voice_prompts(*on)),
         M::SetPairing(on) => snap(service.set_pairing(*on)),
         M::SetName(name) => snap(service.set_name(name)),
-        M::SetVolume(level) => snap(service.set_volume(*level)),
+        M::SetVolume(level) => Outcome::Volume(service.set_volume(*level)),
         M::SendMediaKey(key) => Outcome::Unit(service.send_media_key(*key)),
         M::RefreshMusic => Outcome::Music(std::time::Instant::now(), service.now_playing()),
         M::Playback { source, key } => Outcome::Unit(service.playback(source, *key)),
@@ -1389,13 +1421,21 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             }
             Err(e) => model.log_error(format!("set name: {e}")),
         },
-        M::SetVolume(level) => match outcome.snapshot() {
-            Ok(snap) => {
-                model.log_success(format!("volume set to {level} / 75"));
-                model.snapshot = Some(snap);
+        M::SetVolume(level) => match outcome {
+            Outcome::Volume(Ok(volume)) => {
+                model.log_success(format!("volume set to {level} / {}", volume.max));
+                // The level shown is the newest one the slider asked for
+                // (a newer one may be waiting); take only the scale.
+                if let Some(snap) = model.snapshot.as_mut() {
+                    match snap.volume.as_mut() {
+                        Some(shown) => shown.max = volume.max,
+                        None => snap.volume = Some(volume),
+                    }
+                }
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set volume: {e}")),
+            Outcome::Volume(Err(e)) => model.log_error(format!("set volume: {e}")),
+            _ => {}
         },
         M::SendMediaKey(key) => match outcome.unit() {
             Ok(()) => {
@@ -1787,7 +1827,8 @@ mod tests {
         assert!(m.device_busy);
         assert!(window_only(&AppMsg::NavigateTo(Page::MyBose)));
         assert!(!window_only(&AppMsg::Refresh));
-        // The volume slider sends while it moves: never disabled.
+        // The volume slider is never disabled: it sends each keyboard
+        // step.
         let mut m = model();
         m.connection = ConnectionState::Connected;
         assert!(!before_call(&mut m, &AppMsg::SetVolume(10)));

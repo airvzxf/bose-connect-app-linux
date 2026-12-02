@@ -802,55 +802,73 @@ impl OverviewPage {
             // Fila 1: lo que suena y sus controles.
             audio_group.add(&media_row(model, snapshot, sender));
 
-            // Fila 2: Volumen del auricular (0 a 75)
-            if let Some(vol) = snapshot.volume {
+            // Fila 2: volumen de la fuente activa, en la escala del
+            // dispositivo (0 a 25 en una QC35 II, 0 a 31 en una QC Ultra).
+            if let Some(volume) = snapshot.volume {
+                let max = volume.max.max(1);
                 let vol_row = adw::ActionRow::new();
                 vol_row.set_title(&t!("volume-title"));
-                vol_row.set_subtitle(&t!("volume-subtitle"));
+                vol_row.set_subtitle(&t!("volume-subtitle", max = max));
 
-                let vol_icon_name = if vol == 0 {
-                    "audio-volume-muted-symbolic"
-                } else if vol < 25 {
-                    "audio-volume-low-symbolic"
-                } else if vol < 50 {
-                    "audio-volume-medium-symbolic"
-                } else {
-                    "audio-volume-high-symbolic"
-                };
-                let vol_img = Image::from_icon_name(vol_icon_name);
+                let vol_img = Image::from_icon_name(volume_icon(volume.level, max));
                 vol_row.add_prefix(&vol_img);
 
                 let vol_box = GtkBox::new(Orientation::Horizontal, 12);
-                let scale = gtk::Scale::with_range(Orientation::Horizontal, 0.0, 75.0, 1.0);
-                scale.set_value(vol as f64);
+                let scale =
+                    gtk::Scale::with_range(Orientation::Horizontal, 0.0, f64::from(max), 1.0);
+                scale.set_value(f64::from(volume.level.min(max)));
                 scale.set_size_request(180, -1);
                 scale.set_draw_value(false);
 
-                let pct = (vol as f64 / 75.0 * 100.0).round() as u32;
-                let vol_lbl = Label::new(Some(&t!("volume-value", level = vol, percent = pct)));
+                let vol_lbl = Label::new(Some(&volume_label(volume.level, max)));
                 vol_lbl.set_size_request(110, -1);
                 vol_lbl.set_xalign(1.0);
                 vol_lbl.add_css_class("row-value");
 
+                // Con el ratón o el dedo, el volumen se manda al soltar:
+                // arrastrar no manda nada. El teclado y la rueda mandan
+                // cada paso (un paso por tecla, útil con lector de
+                // pantalla).
+                let pressed = Rc::new(Cell::new(false));
+                let level_of =
+                    move |s: &gtk::Scale| s.value().clamp(0.0, f64::from(max)).round() as u8;
+
                 let s_vol = sender.clone();
                 let vol_img_clone = vol_img.clone();
                 let vol_lbl_clone = vol_lbl.clone();
+                let pressed_on_change = pressed.clone();
                 scale.connect_value_changed(move |s| {
-                    let v = s.value().clamp(0.0, 75.0).round() as u8;
-                    let p = (v as f64 / 75.0 * 100.0).round() as u32;
-                    vol_lbl_clone.set_text(&t!("volume-value", level = v, percent = p));
-                    let ic = if v == 0 {
-                        "audio-volume-muted-symbolic"
-                    } else if v < 25 {
-                        "audio-volume-low-symbolic"
-                    } else if v < 50 {
-                        "audio-volume-medium-symbolic"
-                    } else {
-                        "audio-volume-high-symbolic"
-                    };
-                    vol_img_clone.set_icon_name(Some(ic));
-                    s_vol.send_app(AppMsg::SetVolume(v));
+                    let v = level_of(s);
+                    vol_lbl_clone.set_text(&volume_label(v, max));
+                    vol_img_clone.set_icon_name(Some(volume_icon(v, max)));
+                    if !pressed_on_change.get() {
+                        s_vol.send_app(AppMsg::SetVolume(v));
+                    }
                 });
+
+                // Un controlador "legacy" en fase de captura ve el
+                // botón y el dedo aunque el arrastre de GtkRange se
+                // quede con la secuencia (un gesto se cancelaría).
+                let pointer = gtk::EventControllerLegacy::new();
+                pointer.set_propagation_phase(gtk::PropagationPhase::Capture);
+                let s_release = sender.clone();
+                let scale_weak = scale.downgrade();
+                pointer.connect_event(move |_, event| {
+                    use gtk::gdk::EventType;
+                    match event.event_type() {
+                        EventType::ButtonPress | EventType::TouchBegin => pressed.set(true),
+                        EventType::ButtonRelease | EventType::TouchEnd | EventType::TouchCancel
+                            if pressed.replace(false) =>
+                        {
+                            if let Some(s) = scale_weak.upgrade() {
+                                s_release.send_app(AppMsg::SetVolume(level_of(&s)));
+                            }
+                        }
+                        _ => {}
+                    }
+                    glib::Propagation::Proceed
+                });
+                scale.add_controller(pointer);
 
                 vol_box.append(&scale);
                 vol_box.append(&vol_lbl);
@@ -1447,5 +1465,52 @@ impl MyBosePage {
         page.append(&pair_group);
 
         page.upcast::<gtk::Widget>()
+    }
+}
+
+/// Percent of `level` on a scale that ends at `max` (never 0).
+fn volume_percent(level: u8, max: u8) -> u32 {
+    (f64::from(level) / f64::from(max.max(1)) * 100.0).round() as u32
+}
+
+fn volume_label(level: u8, max: u8) -> String {
+    t!(
+        "volume-value",
+        level = level,
+        max = max,
+        percent = volume_percent(level, max)
+    )
+}
+
+/// Icon for a volume level, by thirds of the device's scale.
+fn volume_icon(level: u8, max: u8) -> &'static str {
+    if level == 0 {
+        return "audio-volume-muted-symbolic";
+    }
+    match volume_percent(level, max) {
+        0..=33 => "audio-volume-low-symbolic",
+        34..=66 => "audio-volume-medium-symbolic",
+        _ => "audio-volume-high-symbolic",
+    }
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::{volume_icon, volume_percent};
+
+    #[test]
+    fn percent_follows_the_device_scale() {
+        assert_eq!(volume_percent(12, 25), 48);
+        assert_eq!(volume_percent(11, 31), 35);
+        assert_eq!(volume_percent(60, 100), 60);
+        assert_eq!(volume_percent(3, 0), 300);
+    }
+
+    #[test]
+    fn icon_by_thirds_and_muted_only_at_zero() {
+        assert_eq!(volume_icon(0, 25), "audio-volume-muted-symbolic");
+        assert_eq!(volume_icon(1, 255), "audio-volume-low-symbolic");
+        assert_eq!(volume_icon(12, 25), "audio-volume-medium-symbolic");
+        assert_eq!(volume_icon(31, 31), "audio-volume-high-symbolic");
     }
 }

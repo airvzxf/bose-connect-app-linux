@@ -80,8 +80,8 @@ media-unknown = Sonando o en pausa (la fuente no lo ha dicho)
 media-playing-unknown = Sonando (la fuente no envía datos de la pista)
 media-play-pause-locked = Reproduce o pausa desde los audífonos o el teléfono: esta tecla bloquearía sus controles
 volume-title = Volumen del dispositivo
-volume-subtitle = Nivel de volumen de Bose (0 a 75)
-volume-value = { $level } / 75 ({ $percent }%)
+volume-subtitle = Volumen de la fuente que suena (0 a { $max })
+volume-value = { $level } / { $max } ({ $percent }%)
 
 ## Control del auricular
 
