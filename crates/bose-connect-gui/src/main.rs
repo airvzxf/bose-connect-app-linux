@@ -1253,6 +1253,10 @@ fn call_service(service: &Arc<dyn DeviceService>, msg: &AppMsg, quiet_mode: bool
             bose_connect_gui::services::audio::use_44100_for_bluetooth()
                 .map(|path| path.display().to_string()),
         ),
+        M::EnableAvrcpPlayer => snap(
+            bose_connect_gui::services::mpris::enable_avrcp_player()
+                .and_then(|()| service.refresh()),
+        ),
         M::ApplyProfile(profile) => {
             // Apply each setting in turn, in the original C CLI's
             // order; a failed one does not stop the others.
@@ -1559,6 +1563,14 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             )),
             Outcome::Text(Err(e)) => model.log_error(format!("44.1 kHz: {e}")),
             _ => {}
+        },
+        M::EnableAvrcpPlayer => match outcome.snapshot() {
+            Ok(snap) => {
+                model.log_success("started mpris-proxy, now and at every login");
+                model.snapshot = Some(snap);
+                model.connection = ConnectionState::Connected;
+            }
+            Err(e) => model.log_error(format!("mpris-proxy: {e}")),
         },
         M::ApplyProfile(profile) => {
             model.log_info(format!("applying profile {}", profile.label()));

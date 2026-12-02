@@ -364,6 +364,9 @@ pub enum AppMsg {
     SetPartyMode(bose_connect::PartyMode),
     /// Make PipeWire open Bluetooth audio links at 44.1 kHz.
     Use44100,
+    /// Start BlueZ's `mpris-proxy` now and at every login, so the
+    /// device's volume changes reach this computer.
+    EnableAvrcpPlayer,
 
     /// Profile selection.
     ApplyProfile(ProfileName),

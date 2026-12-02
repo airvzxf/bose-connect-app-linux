@@ -625,6 +625,51 @@ fn bluez_audio_row(state: bose_connect::AudioState) -> adw::ActionRow {
     row
 }
 
+/// Warning when this computer is the source but has no AVRCP media
+/// player registered with BlueZ: the device's buttons then leave this
+/// computer's volume alone. `None` when `mpris-proxy` runs.
+fn avrcp_player_row(
+    player: crate::services::mpris::AvrcpPlayer,
+    sender: &flume::Sender<AppMsg>,
+) -> Option<adw::ActionRow> {
+    use crate::services::mpris::AvrcpPlayer;
+    if player == AvrcpPlayer::Running {
+        return None;
+    }
+    let row = adw::ActionRow::new();
+    row.set_title(&t!("avrcp-player-title"));
+    row.set_subtitle_lines(0);
+    let icon = Image::from_icon_name("dialog-warning-symbolic");
+    icon.add_css_class("warning");
+    row.add_prefix(&icon);
+    if player == AvrcpPlayer::Missing {
+        row.set_subtitle(&t!("avrcp-player-missing"));
+        return Some(row);
+    }
+    row.set_subtitle(&t!("avrcp-player-stopped"));
+    let button = Button::with_label(&t!("avrcp-player-enable"));
+    button.set_valign(gtk::Align::Center);
+    let s = sender.clone();
+    button.connect_clicked(move |b| {
+        let root = b.root().and_then(|r| r.downcast::<gtk::Window>().ok());
+        let dialog = adw::AlertDialog::new(
+            Some(&t!("avrcp-player-enable-title")),
+            Some(&t!("avrcp-player-enable-body")),
+        );
+        dialog.add_response("cancel", &t!("dialog-cancel"));
+        dialog.add_response("enable", &t!("avrcp-player-enable"));
+        dialog.set_response_appearance("enable", adw::ResponseAppearance::Suggested);
+        let s = s.clone();
+        dialog.choose(root.as_ref(), None::<&gtk::gio::Cancellable>, move |r| {
+            if r == "enable" {
+                s.send_app(AppMsg::EnableAvrcpPlayer);
+            }
+        });
+    });
+    row.add_suffix(&button);
+    Some(row)
+}
+
 // ---------------------------------------------------------------------------
 // OverviewPage (Main unified control center)
 // ---------------------------------------------------------------------------
@@ -874,6 +919,14 @@ impl OverviewPage {
                 vol_box.append(&vol_lbl);
                 vol_row.add_suffix(&vol_box);
                 audio_group.add(&vol_row);
+            }
+
+            // Fila 3: sin mpris-proxy, los cambios de volumen del
+            // dispositivo no llegan a este equipo.
+            if let Some(player) = snapshot.avrcp_player {
+                if let Some(row) = avrcp_player_row(player, sender) {
+                    audio_group.add(&row);
+                }
             }
 
             page.append(&audio_group);
