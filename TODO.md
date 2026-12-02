@@ -47,6 +47,11 @@ history; the captures behind each protocol item are in
       disconnects the phone, then the headphones close the control
       connection and the CLI fails with "Connection reset by peer"
       before it can verify. Reconnect and verify instead of failing.
+- [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
+      connects to this computer, music usually does not play until
+      the headphones are disconnected and connected again; sometimes
+      it works the first time. Find out whether KDE, BlueZ or the
+      distribution causes it.
 
 ## Protocol questions (need hardware; batch them with the party-mode session)
 
