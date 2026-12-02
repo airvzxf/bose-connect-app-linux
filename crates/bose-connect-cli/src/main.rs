@@ -180,6 +180,10 @@ struct Cli {
     )]
     set_volume: Option<u8>,
 
+    /// Print the volume of the active source and the device's scale.
+    #[arg(help_heading = "Playback", long = "get-volume", group = "command")]
+    get_volume: bool,
+
     /// Send a media key. key: pause (play/pause), pause-only, next, prev
     #[arg(
         help_heading = "Playback",
@@ -589,6 +593,9 @@ fn dispatch(cli: Cli) -> Result<()> {
     } else if let Some(level) = cli.set_volume {
         let max = device.set_volume(level)?;
         println!("Volume: {} (device scale max {})", level, max);
+    } else if cli.get_volume {
+        let volume = device.volume()?;
+        println!("Volume: {} (device scale max {})", volume.level, volume.max);
     } else if let Some(key) = cli.send_media_key.as_deref() {
         let parsed = parse_media_key(key)?;
         if matches!(parsed, MediaKey::Pause | MediaKey::PauseOnly) {

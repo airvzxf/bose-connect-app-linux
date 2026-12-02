@@ -24,12 +24,12 @@ use std::time::Duration;
 use bose_connect::protocol::{
     get_audio_mode, get_audio_mode_name, get_audio_modes, get_battery_level, get_device_id,
     get_device_info, get_device_status, get_firmware_version, get_paired_device, get_serial_number,
-    get_shortcut, set_audio_mode, set_auto_off, set_name, set_pairing, set_prompt_language,
-    set_self_voice, set_voice_prompts, PairedDevice,
+    get_shortcut, get_volume, set_audio_mode, set_auto_off, set_name, set_pairing,
+    set_prompt_language, set_self_voice, set_voice_prompts, PairedDevice,
 };
 use bose_connect::{
     AutoOff, BdAddr, BoseError, DeviceStatus, NoiseCancelling, Pairing, PromptLanguage, SelfVoice,
-    ShortcutAction, VP_ENABLE_BIT,
+    ShortcutAction, Volume, VP_ENABLE_BIT,
 };
 
 /// Helper: create a `UnixStream` pair and hand back (client, server)
@@ -104,6 +104,38 @@ fn get_battery_level_round_trip() {
         server.write_all(&[42]).unwrap();
     });
     assert_eq!(result.unwrap(), 42);
+}
+
+/// Verified on a SoundLink Color II, firmware 4.0.1:
+/// `> 05 05 01 00` returns `< 05 05 03 02 64 3c`.
+#[test]
+fn get_volume_round_trip() {
+    let result = with_mock_device(get_volume, |server| {
+        let mut buf = [0u8; 4];
+        server.read_exact(&mut buf).unwrap();
+        assert_eq!(buf, [0x05, 0x05, 0x01, 0x00], "volume send packet");
+        server
+            .write_all(&[0x05, 0x05, 0x03, 0x02, 0x64, 0x3c])
+            .unwrap();
+    });
+    assert_eq!(
+        result.unwrap(),
+        Volume {
+            level: 60,
+            max: 100
+        }
+    );
+}
+
+/// A SoundLink Color II without an audio source answers ERROR 0x07.
+#[test]
+fn get_volume_without_a_source_is_a_device_error() {
+    let result = with_mock_device(get_volume, |server| {
+        let mut buf = [0u8; 4];
+        server.read_exact(&mut buf).unwrap();
+        server.write_all(&[0x05, 0x05, 0x04, 0x01, 0x07]).unwrap();
+    });
+    assert!(matches!(result, Err(BoseError::DeviceError { .. })));
 }
 
 #[test]

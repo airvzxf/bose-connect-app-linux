@@ -37,6 +37,17 @@ impl NoiseCancelling {
     }
 }
 
+/// The volume of the active source and the top of the device's scale,
+/// as `get_volume` and the volume notification report them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Volume {
+    /// Current level, `0..=max`.
+    pub level: u8,
+    /// Top of the device's volume scale: 25 on a QC35 II, 31 on a QC
+    /// Ultra, 100 on a SoundLink Color II.
+    pub max: u8,
+}
+
 /// Noise cancelling of the NC 700 Headphones (`01 05`): a number of
 /// steps instead of the QC35's off/low/high.
 ///
