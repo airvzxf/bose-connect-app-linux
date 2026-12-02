@@ -53,7 +53,9 @@ pub struct DeviceSnapshot {
     /// phones and computers have none.
     pub products: HashMap<BdAddr, u16>,
     pub capabilities: Capability,
-    pub volume: Option<u8>,
+    /// Volume of the active source and the top of the device's scale;
+    /// `None` when the device has no source or does not answer.
+    pub volume: Option<bose_connect::Volume>,
     pub active_device: Option<BdAddr>,
     pub device_bd_addr: Option<BdAddr>,
     /// How BlueZ sees the audio link to this computer; `None` when
@@ -165,7 +167,10 @@ pub trait DeviceService: Send + Sync + 'static {
     fn connect_device(&self, addr: BdAddr) -> Result<DeviceSnapshot>;
     fn disconnect_device(&self, addr: BdAddr) -> Result<DeviceSnapshot>;
     fn remove_device(&self, addr: BdAddr) -> Result<DeviceSnapshot>;
-    fn set_volume(&self, level: u8) -> Result<DeviceSnapshot>;
+    /// Set the volume of the active source. Returns the level set and
+    /// the top of the device's scale, without reading the whole
+    /// snapshot again: the slider sends one per keyboard step.
+    fn set_volume(&self, level: u8) -> Result<bose_connect::Volume>;
     fn send_media_key(&self, key: bose_connect::MediaKey) -> Result<()>;
 
     /// What plays now; `None` when the device cannot tell.
@@ -290,7 +295,10 @@ impl MockService {
             devices,
             products,
             capabilities,
-            volume: Some(state.volume),
+            volume: Some(bose_connect::Volume {
+                level: state.volume,
+                max: state.volume_max,
+            }),
             active_device: state.active_device,
             device_bd_addr: state.device_bd_addr,
             audio: None,
@@ -425,10 +433,13 @@ impl DeviceService for MockService {
         Ok(Self::snapshot_from(&state))
     }
 
-    fn set_volume(&self, level: u8) -> Result<DeviceSnapshot> {
+    fn set_volume(&self, level: u8) -> Result<bose_connect::Volume> {
         let mut state = self.handle.write();
-        state.volume = level.min(75);
-        Ok(Self::snapshot_from(&state))
+        state.volume = level.min(state.volume_max);
+        Ok(bose_connect::Volume {
+            level: state.volume,
+            max: state.volume_max,
+        })
     }
 
     fn send_media_key(&self, _key: bose_connect::MediaKey) -> Result<()> {
@@ -588,6 +599,8 @@ impl RealService {
             // unknown instead of failing.
             let active_device = optional(dev.active_device())?;
             let device_bd_addr = optional(dev.device_bd_addr())?;
+            let volume = optional(dev.volume())?;
+            tracing::debug!(target: "device", "volume read: {volume:?}");
             let party_mode = if bose_connect::has_party_mode(device_id) {
                 optional(dev.party_mode())?
             } else {
@@ -605,8 +618,7 @@ impl RealService {
                 devices,
                 products,
                 capabilities: capability_for(device_id),
-                // The protocol has no volume getter.
-                volume: None,
+                volume,
                 active_device,
                 device_bd_addr,
                 audio,
@@ -781,11 +793,9 @@ impl DeviceService for RealService {
         self.set_and_read(|dev| dev.remove_device(addr))
     }
 
-    fn set_volume(&self, level: u8) -> Result<DeviceSnapshot> {
-        let _top = self.with_device(|dev| dev.set_volume(level))?;
-        let mut snap = self.read_snapshot()?;
-        snap.volume = Some(level);
-        Ok(snap)
+    fn set_volume(&self, level: u8) -> Result<bose_connect::Volume> {
+        let max = self.with_device(|dev| dev.set_volume(level))?;
+        Ok(bose_connect::Volume { level, max })
     }
 
     fn now_playing(&self) -> Result<Option<NowPlaying>> {
@@ -1020,12 +1030,20 @@ mod tests {
                 .expect("language");
             svc.set_voice_prompts(false).expect("voice prompts");
             svc.set_name("Desk").expect("name");
-            svc.set_volume(30).expect("volume");
+            // Clamped to the top of the simulated QC35 II scale.
+            assert_eq!(
+                svc.set_volume(30).expect("volume"),
+                bose_connect::Volume { level: 25, max: 25 }
+            );
             svc.connect(transport::demo::DEVICE).expect("connect");
             let snap = svc.refresh().expect("refresh");
             assert_eq!(snap.status.minutes, Some(AutoOffWire::Min20 as u16));
             assert_eq!(snap.name, "Desk");
-            assert_eq!(snap.volume, Some(30));
+            // Clamped to the top of the simulated QC35 II scale.
+            assert_eq!(
+                snap.volume,
+                Some(bose_connect::Volume { level: 25, max: 25 })
+            );
         });
     }
 

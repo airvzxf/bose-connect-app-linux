@@ -104,12 +104,16 @@ impl Default for MockSeed {
                 ),
             ],
             history,
-            volume: Some(45),
+            volume: Some(12),
             active_device: BdAddr::from_canonical(demo::THIS_COMPUTER),
             device_bd_addr: BdAddr::from_canonical(demo::DEVICE),
         }
     }
 }
+
+/// Top of the simulated device's volume scale: the demo device is a
+/// QC35 II, whose scale ends at 25.
+pub const MOCK_VOLUME_MAX: u8 = 25;
 
 #[derive(Debug, Clone)]
 pub struct MockState {
@@ -129,6 +133,8 @@ pub struct MockState {
     pub paired: Vec<(BdAddr, String, DeviceStatus)>,
     pub history: VecDeque<u8>,
     pub volume: u8,
+    /// Top of the simulated device's volume scale (25, like a QC35 II).
+    pub volume_max: u8,
     pub active_device: Option<BdAddr>,
     pub device_bd_addr: Option<BdAddr>,
     /// Party mode (simulated SoundLink Color II only).
@@ -162,7 +168,8 @@ impl From<MockSeed> for MockState {
             connected: true,
             paired,
             history,
-            volume: seed.volume.unwrap_or(45),
+            volume: seed.volume.unwrap_or(12).min(MOCK_VOLUME_MAX),
+            volume_max: MOCK_VOLUME_MAX,
             active_device: seed.active_device,
             device_bd_addr: seed.device_bd_addr,
             party_mode: bose_connect::PartyMode::Off,

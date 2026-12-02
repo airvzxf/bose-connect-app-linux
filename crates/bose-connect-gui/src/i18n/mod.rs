@@ -268,12 +268,13 @@ mod tests {
                 &chain[1..],
                 "volume-value",
                 &[
-                    ("level", FluentValue::from(45)),
-                    ("percent", FluentValue::from(60)),
+                    ("level", FluentValue::from(12)),
+                    ("max", FluentValue::from(25)),
+                    ("percent", FluentValue::from(48)),
                 ]
             )
             .unwrap(),
-            "45 / 75 (60%)"
+            "12 / 25 (48%)"
         );
         assert_eq!(format(&chain, "no-such-message", &[]), None);
     }

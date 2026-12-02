@@ -81,8 +81,8 @@ media-unknown = Playing or paused (the source has not said)
 media-playing-unknown = Playing (the source sends no track details)
 media-play-pause-locked = Play or pause on the headphones or the phone: this key would lock their media controls
 volume-title = Device volume
-volume-subtitle = Bose volume level (0 to 75)
-volume-value = { $level } / 75 ({ $percent }%)
+volume-subtitle = Volume of the source that plays (0 to { $max })
+volume-value = { $level } / { $max } ({ $percent }%)
 
 ## Headset controls
 
