@@ -520,6 +520,10 @@ struct RealInner {
     device: Option<BoseDevice>,
     /// Requests in a row that got no reply in time.
     timeouts: u32,
+    /// Top of the device's volume scale when this computer is its
+    /// active source, from the last snapshot: the slider then sets
+    /// the volume of this computer's audio link instead.
+    local_source_max: Option<u8>,
 }
 
 impl Default for RealService {
@@ -578,7 +582,8 @@ impl RealService {
         let audio = crate::services::bluetooth::audio_state(&address);
         let audio_rate = crate::services::bluetooth::audio_sample_rate(&address);
         let address = BdAddr::from_canonical(&address).unwrap_or(BdAddr::ANY);
-        self.with_device(|dev| {
+        let mut local_source_max = None;
+        let snapshot = self.with_device(|dev| {
             let (device_id, _index) = dev.device_id()?;
             let status = dev.device_status()?;
             let firmware = dev.firmware_version()?;
@@ -601,11 +606,17 @@ impl RealService {
             let device_bd_addr = optional(dev.device_bd_addr())?;
             let volume = optional(dev.volume())?;
             tracing::debug!(target: "device", "volume read: {volume:?}");
+            let local = crate::services::bluetooth::adapter_address()
+                .as_deref()
+                .and_then(BdAddr::from_canonical);
             let party_mode = if bose_connect::has_party_mode(device_id) {
                 optional(dev.party_mode())?
             } else {
                 None
             };
+            local_source_max = volume
+                .filter(|_| local.is_some() && active_device == local)
+                .map(|v| v.max);
             Ok(DeviceSnapshot {
                 address,
                 name: status.name.clone(),
@@ -625,7 +636,9 @@ impl RealService {
                 party_mode,
                 audio_rate,
             })
-        })
+        })?;
+        self.inner.lock().local_source_max = local_source_max;
+        Ok(snapshot)
     }
 
     /// Run a setter, then return a fresh snapshot.
@@ -794,6 +807,28 @@ impl DeviceService for RealService {
     }
 
     fn set_volume(&self, level: u8) -> Result<bose_connect::Volume> {
+        let (address, local_max) = {
+            let inner = self.inner.lock();
+            (
+                inner.address.clone().unwrap_or_default(),
+                inner.local_source_max,
+            )
+        };
+        if let Some(max) = local_max {
+            // This computer is the source: set its link's absolute
+            // volume, so the desktop's volume and the device's stay
+            // the same (the device's own SET does not reach the
+            // desktop without an AVRCP player registered with BlueZ).
+            let level = level.min(max);
+            let volume = crate::services::bluetooth::avrcp_volume(level, max);
+            match crate::services::bluetooth::set_transport_volume(&address, volume) {
+                Ok(true) => return Ok(bose_connect::Volume { level, max }),
+                Ok(false) => {
+                    tracing::debug!(target: "device", "no audio link with a volume; setting it on the device")
+                }
+                Err(e) => tracing::warn!(target: "device", "set the audio link's volume: {e}"),
+            }
+        }
         let max = self.with_device(|dev| dev.set_volume(level))?;
         Ok(bose_connect::Volume { level, max })
     }

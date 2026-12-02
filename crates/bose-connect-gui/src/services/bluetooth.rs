@@ -596,6 +596,56 @@ pub fn audio_sample_rate(address: &str) -> Option<u32> {
     })
 }
 
+/// Set the AVRCP absolute volume (`org.bluez.MediaTransport1.Volume`,
+/// `0..=127`) of this computer's audio link to the device at
+/// `address`. The desktop's volume follows it, and BlueZ sends it to
+/// the device. Blocking. `Ok(false)` when no transport to the device
+/// has a `Volume` (no audio link from this computer, or no absolute
+/// volume on it).
+pub fn set_transport_volume(address: &str, volume: u16) -> Result<bool> {
+    let entries = managed_objects().ok_or_else(|| anyhow::anyhow!("BlueZ is not reachable"))?;
+    let Some(device_path) = entries.iter().find_map(|(path, ifaces)| {
+        let props = VariantDict::new(Some(&interface_props(ifaces, BLUEZ_DEVICE_INTERFACE)?));
+        let addr: String = props.lookup("Address").ok().flatten()?;
+        addr.eq_ignore_ascii_case(address).then(|| path.clone())
+    }) else {
+        return Ok(false);
+    };
+    let Some(transport) = entries.iter().find_map(|(path, ifaces)| {
+        let props = VariantDict::new(Some(&interface_props(ifaces, BLUEZ_TRANSPORT_INTERFACE)?));
+        let device = props.lookup_value("Device", None)?;
+        let has_volume = props.lookup_value("Volume", None).is_some();
+        (device.str() == Some(device_path.as_str()) && has_volume).then(|| path.clone())
+    }) else {
+        return Ok(false);
+    };
+    let conn = gtk::gio::bus_get_sync(gtk::gio::BusType::System, None::<&gtk::gio::Cancellable>)?;
+    conn.call_sync(
+        Some(BLUEZ_BUS_NAME),
+        &transport,
+        "org.freedesktop.DBus.Properties",
+        "Set",
+        Some(&(BLUEZ_TRANSPORT_INTERFACE, "Volume", volume.to_variant()).to_variant()),
+        None,
+        gtk::gio::DBusCallFlags::NONE,
+        1_500,
+        None::<&gtk::gio::Cancellable>,
+    )?;
+    tracing::debug!(target: "bluez", "{transport} Volume = {volume}");
+    Ok(true)
+}
+
+/// A level on the device's scale (`0..=max`) as an AVRCP absolute
+/// volume (`0..=127`). Rounded, so the device's own rounding back to
+/// its scale gives the same level.
+pub fn avrcp_volume(level: u8, max: u8) -> u16 {
+    if max == 0 {
+        return 0;
+    }
+    let level = u32::from(level.min(max));
+    ((level * 127 + u32::from(max) / 2) / u32::from(max)) as u16
+}
+
 /// The `a{sv}` properties of `interface` in an `a{sa{sv}}`
 /// interface dict.
 fn interface_props(ifaces: &gtk::glib::Variant, interface: &str) -> Option<gtk::glib::Variant> {
@@ -619,7 +669,25 @@ pub fn indexed_snapshot(devices: &[DiscoveredDevice]) -> HashMap<String, Discove
 
 #[cfg(test)]
 mod tests {
-    use super::{is_bose_modalias, PairedBose};
+    use super::{avrcp_volume, is_bose_modalias, PairedBose};
+
+    #[test]
+    fn avrcp_volume_rounds_back_to_the_same_level() {
+        assert_eq!(avrcp_volume(0, 31), 0);
+        assert_eq!(avrcp_volume(31, 31), 127);
+        assert_eq!(avrcp_volume(50, 100), 64);
+        assert_eq!(avrcp_volume(40, 0), 0);
+        assert_eq!(avrcp_volume(40, 25), 127);
+        // A SoundLink Color II reports `round(volume * 100 / 127)`;
+        // every scale up to 127 maps back to the level it came from.
+        for max in [25u8, 31, 100] {
+            for level in 0..=max {
+                let volume = u32::from(avrcp_volume(level, max));
+                let back = (volume * u32::from(max) + 63) / 127;
+                assert_eq!(back, u32::from(level), "level {level} of {max}");
+            }
+        }
+    }
 
     #[test]
     fn paired_bose_needs_paired_and_the_bose_vendor() {
