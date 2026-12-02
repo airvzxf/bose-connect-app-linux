@@ -83,6 +83,12 @@ media-play-pause-locked = Play or pause on the headphones or the phone: this key
 volume-title = Device volume
 volume-subtitle = Volume of the source that plays (0 to { $max })
 volume-value = { $level } / { $max } ({ $percent }%)
+avrcp-player-title = The device's volume does not reach this computer
+avrcp-player-stopped = This computer plays to the device, but no media player of this computer is registered with Bluetooth (mpris-proxy does not run): the device's buttons, and its volume set from another app, leave this computer's volume alone. The slider above still works.
+avrcp-player-missing = This computer plays to the device, but no media player of this computer is registered with Bluetooth: the device's buttons leave this computer's volume alone. Install BlueZ's mpris-proxy (in bluez-utils or bluez, depending on the distribution) and start it. The slider above still works.
+avrcp-player-enable = Start mpris-proxy
+avrcp-player-enable-title = Start mpris-proxy?
+avrcp-player-enable-body = This starts BlueZ's mpris-proxy user service now and at every login (systemctl --user enable --now mpris-proxy.service). It registers this computer's media players with Bluetooth, so the device's volume and its play and pause buttons reach them.
 
 ## Headset controls
 

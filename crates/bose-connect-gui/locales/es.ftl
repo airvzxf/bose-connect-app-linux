@@ -82,6 +82,12 @@ media-play-pause-locked = Reproduce o pausa desde los audífonos o el teléfono:
 volume-title = Volumen del dispositivo
 volume-subtitle = Volumen de la fuente que suena (0 a { $max })
 volume-value = { $level } / { $max } ({ $percent }%)
+avrcp-player-title = El volumen del dispositivo no llega a este equipo
+avrcp-player-stopped = Este equipo reproduce en el dispositivo, pero ningún reproductor de este equipo está registrado en Bluetooth (mpris-proxy no corre): los botones del dispositivo, y su volumen cambiado desde otra app, no cambian el volumen de este equipo. El control deslizante de arriba sí funciona.
+avrcp-player-missing = Este equipo reproduce en el dispositivo, pero ningún reproductor de este equipo está registrado en Bluetooth: los botones del dispositivo no cambian el volumen de este equipo. Instala mpris-proxy de BlueZ (en bluez-utils o bluez, según la distribución) y arráncalo. El control deslizante de arriba sí funciona.
+avrcp-player-enable = Iniciar mpris-proxy
+avrcp-player-enable-title = ¿Iniciar mpris-proxy?
+avrcp-player-enable-body = Esto inicia el servicio de usuario mpris-proxy de BlueZ ahora y en cada inicio de sesión (systemctl --user enable --now mpris-proxy.service). Registra los reproductores de este equipo en Bluetooth, para que el volumen del dispositivo y sus botones de reproducir y pausar les lleguen.
 
 ## Control del auricular
 

@@ -37,6 +37,9 @@ pub struct Capability {
     pub party_mode: bool,
 }
 
+/// Device id of the Bose SoundLink Color II.
+const SOUNDLINK_COLOR_II: u16 = 0x400d;
+
 /// Snapshot of the device's identity and current state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceSnapshot {
@@ -67,6 +70,10 @@ pub struct DeviceSnapshot {
     /// Sample rate of the SBC audio link from this computer, when
     /// there is one.
     pub audio_rate: Option<u32>,
+    /// Whether an AVRCP media player for this computer is registered
+    /// with BlueZ; `None` unless the device is a SoundLink Color II
+    /// and this computer is its active source.
+    pub avrcp_player: Option<crate::services::mpris::AvrcpPlayer>,
 }
 
 /// Concrete boxed service.
@@ -304,6 +311,7 @@ impl MockService {
             audio: None,
             party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
             audio_rate: None,
+            avrcp_player: None,
         }
     }
 }
@@ -614,9 +622,13 @@ impl RealService {
             } else {
                 None
             };
-            local_source_max = volume
-                .filter(|_| local.is_some() && active_device == local)
-                .map(|v| v.max);
+            let local_source = local.is_some() && active_device == local;
+            local_source_max = volume.filter(|_| local_source).map(|v| v.max);
+            // Only the SoundLink Color II was seen to need it: a QC
+            // Ultra sends its volume changes to this computer without
+            // one.
+            let avrcp_player = (local_source && device_id == SOUNDLINK_COLOR_II)
+                .then(crate::services::mpris::avrcp_player);
             Ok(DeviceSnapshot {
                 address,
                 name: status.name.clone(),
@@ -635,6 +647,7 @@ impl RealService {
                 audio,
                 party_mode,
                 audio_rate,
+                avrcp_player,
             })
         })?;
         self.inner.lock().local_source_max = local_source_max;

@@ -212,6 +212,70 @@ fn read_player(bus: &gio::DBusConnection, name: &str) -> Result<PlayerStatus> {
     })
 }
 
+/// BlueZ's `mpris-proxy`, which registers this computer's MPRIS
+/// players with BlueZ as an AVRCP media player.
+///
+/// Without such a player BlueZ reports "stopped" to the device, and
+/// the device then never sends this computer a volume change: its
+/// buttons and its own volume request leave this computer's volume
+/// alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AvrcpPlayer {
+    /// `mpris-proxy` runs.
+    Running,
+    /// It does not run, and its systemd user service is installed.
+    Stopped,
+    /// It does not run, and there is no service to start.
+    Missing,
+}
+
+const MPRIS_PROXY: &str = "mpris-proxy";
+const MPRIS_PROXY_UNIT: &str = "mpris-proxy.service";
+
+/// Whether `mpris-proxy` runs, and if not, whether it can be started.
+pub fn avrcp_player() -> AvrcpPlayer {
+    if process_runs(std::path::Path::new("/proc"), MPRIS_PROXY) {
+        return AvrcpPlayer::Running;
+    }
+    let loaded = std::process::Command::new("systemctl")
+        .args(["--user", "show", "--property=LoadState", "--value"])
+        .arg(MPRIS_PROXY_UNIT)
+        .output()
+        .is_ok_and(|out| out.status.success() && out.stdout.trim_ascii() == b"loaded");
+    if loaded {
+        AvrcpPlayer::Stopped
+    } else {
+        AvrcpPlayer::Missing
+    }
+}
+
+/// Start `mpris-proxy` now and at every login.
+pub fn enable_avrcp_player() -> Result<()> {
+    let status = std::process::Command::new("systemctl")
+        .args(["--user", "enable", "--now", MPRIS_PROXY_UNIT])
+        .status()
+        .context("cannot run systemctl")?;
+    if !status.success() {
+        anyhow::bail!("systemctl --user enable --now {MPRIS_PROXY_UNIT} failed");
+    }
+    Ok(())
+}
+
+/// Whether a process named `name` runs, from `<proc>/<pid>/comm`.
+fn process_runs(proc: &std::path::Path, name: &str) -> bool {
+    let Ok(entries) = std::fs::read_dir(proc) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        entry
+            .file_name()
+            .to_str()
+            .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+            && std::fs::read(entry.path().join("comm"))
+                .is_ok_and(|comm| comm.trim_ascii_end() == name.as_bytes())
+    })
+}
+
 fn lookup<T: glib::variant::FromVariant>(dict: &VariantDict, key: &str) -> Option<T> {
     dict.lookup_value(key, None)?.get()
 }
@@ -283,6 +347,25 @@ mod tests {
         assert_eq!(p.describe(), "Song");
         p.artist = Some("Band".into());
         assert_eq!(p.describe(), "Song — Band");
+    }
+
+    #[test]
+    fn finds_a_process_by_name() {
+        let proc = std::env::temp_dir().join(format!("bose-proc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&proc);
+        for (dir, comm) in [("12", "bash\n"), ("345", "mpris-proxy\n"), ("self", "x\n")] {
+            std::fs::create_dir_all(proc.join(dir)).unwrap();
+            std::fs::write(proc.join(dir).join("comm"), comm).unwrap();
+        }
+        assert!(process_runs(&proc, "mpris-proxy"));
+        assert!(process_runs(&proc, "bash"));
+        assert!(!process_runs(&proc, "mpris"), "whole name only");
+        assert!(
+            !process_runs(&proc, "x"),
+            "only numeric entries are processes"
+        );
+        std::fs::remove_dir_all(&proc).unwrap();
+        assert!(!process_runs(&proc, "bash"), "no proc directory");
     }
 
     /// Needs a desktop session; run by hand with `--ignored`.
