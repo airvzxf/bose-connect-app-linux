@@ -22,6 +22,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 * GUI: the self-voice row and the "Visible for pairing" switch show the
   device's own values instead of always "Medium" and off.
+* GUI: "Visible for pairing" is hidden on devices without support for
+  it, such as the QC Ultra, where it dropped the connection.
 
 ### Removed
 

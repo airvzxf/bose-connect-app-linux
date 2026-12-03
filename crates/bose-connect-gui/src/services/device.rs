@@ -89,8 +89,8 @@ pub struct DeviceSnapshot {
     /// Self-voice level; `None` on devices without it, or when the
     /// device did not answer.
     pub self_voice: Option<SelfVoice>,
-    /// Whether the device is in pairing mode; `None` when it does not
-    /// say.
+    /// Whether the device is in pairing mode; `None` on devices without
+    /// the switch, or when the device did not answer.
     pub pairing: Option<bool>,
     /// Audio modes; `None` on devices without custom ones, or when the
     /// device did not answer.
@@ -368,7 +368,7 @@ impl MockService {
             audio: None,
             party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
             self_voice: bose_connect::has_self_voice(state.device_id).then_some(state.self_voice),
-            pairing: Some(state.pairing_on),
+            pairing: bose_connect::has_pairing_toggle(state.device_id).then_some(state.pairing_on),
             audio_modes: bose_connect::has_custom_audio_modes(state.device_id)
                 .then(|| state.audio_modes.clone()),
             audio_rate: None,
@@ -734,10 +734,9 @@ impl RealService {
                 }
                 devices.push(info.device);
             }
-            // Not every product answers these (an ERROR packet, or no
-            // source connected); the snapshot shows them as unknown
-            // instead of failing.
-            let pairing = optional(dev.pairing())?;
+            // Not every product answers these two (an ERROR packet,
+            // or no source connected); the snapshot shows them as
+            // unknown instead of failing.
             let active_device = optional(dev.active_device())?;
             let device_bd_addr = optional(dev.device_bd_addr())?;
             let volume = optional(dev.volume())?;
@@ -747,6 +746,11 @@ impl RealService {
                 .and_then(BdAddr::from_canonical);
             let party_mode = if bose_connect::has_party_mode(device_id) {
                 optional(dev.party_mode())?
+            } else {
+                None
+            };
+            let pairing = if bose_connect::has_pairing_toggle(device_id) {
+                optional(dev.pairing())?
             } else {
                 None
             };

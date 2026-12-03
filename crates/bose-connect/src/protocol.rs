@@ -848,8 +848,8 @@ pub fn set_pairing<I: BoseIo>(io: &mut I, pairing: Pairing) -> BoseResult<()> {
 
 /// Whether the device is in pairing mode (`04 08`): the first byte of
 /// the reply, `04 08 03 01 <flag>` on a QC Ultra (firmware 1.6.7) and a
-/// SoundLink Color II (4.0.1), `04 08 06 02 <flag> <other>` on an NC 700
-/// (1.8.2).
+/// SoundLink Color II (4.0.1), `04 08 06 02 <flag> <other>` on a QC35 II
+/// (4.8.1) and an NC 700 (1.8.2).
 pub fn get_pairing<I: BoseIo>(io: &mut I) -> BoseResult<bool> {
     Ok(get_byte(io, PAIRING)? != 0)
 }
@@ -871,7 +871,8 @@ fn confirm_pairing_flag<I: BoseIo>(io: &mut I, pairing: Pairing) -> BoseResult<(
 }
 
 /// The self-voice level (`01 0b`): reply `01 0b 03 03 01 <level> 0f`
-/// on a QC Ultra (firmware 1.6.7) and an NC 700 (1.8.2).
+/// on a QC Ultra (firmware 1.6.7), a QC35 II (4.8.1) and an NC 700
+/// (1.8.2).
 pub fn get_self_voice<I: BoseIo>(io: &mut I) -> BoseResult<SelfVoice> {
     io.bose_send(&GET_SELF_VOICE_SEND)?;
     match read_response(io, 0x01, 0x0b)?[..] {

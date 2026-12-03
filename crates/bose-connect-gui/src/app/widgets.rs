@@ -1190,18 +1190,20 @@ impl OverviewPage {
         let mp_group = adw::PreferencesGroup::new();
         mp_group.set_title(&t!("group-multipoint"));
 
-        let pair_row = adw::SwitchRow::new();
-        pair_row.set_title(&t!("pairing-title"));
-        pair_row.set_subtitle(&t!("pairing-subtitle"));
-        pair_row.add_prefix(&Image::from_icon_name(
-            "preferences-system-bluetooth-symbolic",
-        ));
-        pair_row.set_active(model.shown_snapshot().and_then(|s| s.pairing) == Some(true));
-        let s_pair = sender.clone();
-        pair_row.connect_active_notify(move |r| {
-            s_pair.send_app(AppMsg::SetPairing(r.is_active()));
-        });
-        mp_group.add(&pair_row);
+        if cap.pairing_toggle {
+            let pair_row = adw::SwitchRow::new();
+            pair_row.set_title(&t!("pairing-title"));
+            pair_row.set_subtitle(&t!("pairing-subtitle"));
+            pair_row.add_prefix(&Image::from_icon_name(
+                "preferences-system-bluetooth-symbolic",
+            ));
+            pair_row.set_active(model.shown_snapshot().and_then(|s| s.pairing) == Some(true));
+            let s_pair = sender.clone();
+            pair_row.connect_active_notify(move |r| {
+                s_pair.send_app(AppMsg::SetPairing(r.is_active()));
+            });
+            mp_group.add(&pair_row);
+        }
 
         let devices = model
             .snapshot
