@@ -23,9 +23,9 @@ use std::time::Duration;
 
 use bose_connect::protocol::{
     get_audio_mode, get_audio_mode_name, get_audio_modes, get_battery_level, get_device_id,
-    get_device_info, get_device_status, get_firmware_version, get_paired_device, get_serial_number,
-    get_shortcut, get_volume, set_audio_mode, set_auto_off, set_name, set_pairing,
-    set_prompt_language, set_self_voice, set_voice_prompts, PairedDevice,
+    get_device_info, get_device_status, get_firmware_version, get_paired_device, get_pairing,
+    get_self_voice, get_serial_number, get_shortcut, get_volume, set_audio_mode, set_auto_off,
+    set_name, set_pairing, set_prompt_language, set_self_voice, set_voice_prompts, PairedDevice,
 };
 use bose_connect::{
     AutoOff, BdAddr, BoseError, DeviceStatus, NoiseCancelling, Pairing, PromptLanguage, SelfVoice,
@@ -225,6 +225,39 @@ fn set_self_voice_round_trip() {
         },
     );
     result.unwrap();
+}
+
+/// QC Ultra, firmware 1.6.7 (2026-12-03).
+#[test]
+fn get_self_voice_reads_the_level() {
+    let result = with_mock_device(get_self_voice, |server| {
+        let mut buf = [0u8; 4];
+        server.read_exact(&mut buf).unwrap();
+        assert_eq!(buf, [0x01, 0x0b, 0x01, 0x00]);
+        server
+            .write_all(&[0x01, 0x0b, 0x03, 0x03, 0x01, 0x02, 0x0f])
+            .unwrap();
+    });
+    assert_eq!(result.unwrap(), SelfVoice::Medium);
+}
+
+/// The first byte is the flag: a QC Ultra, firmware 1.6.7 (2026-12-03),
+/// sends only that; an NC 700 adds a second byte.
+#[test]
+fn get_pairing_reads_the_flag() {
+    for (reply, on) in [
+        (&[0x04, 0x08, 0x03, 0x01, 0x00][..], false),
+        (&[0x04, 0x08, 0x03, 0x01, 0x01][..], true),
+        (&[0x04, 0x08, 0x06, 0x02, 0x00, 0x03][..], false),
+    ] {
+        let result = with_mock_device(get_pairing, |server| {
+            let mut buf = [0u8; 4];
+            server.read_exact(&mut buf).unwrap();
+            assert_eq!(buf, [0x04, 0x08, 0x01, 0x00]);
+            server.write_all(reply).unwrap();
+        });
+        assert_eq!(result.unwrap(), on);
+    }
 }
 
 #[test]

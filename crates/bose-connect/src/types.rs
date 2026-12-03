@@ -299,6 +299,17 @@ pub enum SelfVoice {
 }
 
 impl SelfVoice {
+    /// Decode the on-wire byte.
+    pub fn from_u8(b: u8) -> Option<Self> {
+        Some(match b {
+            0x0 => Self::Off,
+            0x1 => Self::High,
+            0x2 => Self::Medium,
+            0x3 => Self::Low,
+            _ => return None,
+        })
+    }
+
     /// Parse a CLI argument (`off`, `high`, `medium`, `low`).
     pub fn from_arg(s: &str) -> Option<Self> {
         Some(match s {

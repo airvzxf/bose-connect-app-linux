@@ -72,19 +72,19 @@ pub use crate::protocol::{
     get_battery_level, get_battery_prompt, get_device_bd_addr, get_device_id, get_device_info,
     get_device_status, get_equalizer, get_firmware_version, get_immersive_audio,
     get_motion_auto_off, get_music_status, get_noise_cancelling_favorites,
-    get_noise_cancelling_steps, get_paired_device, get_paired_devices, get_party_mode,
-    get_remember_audio_mode, get_remember_noise_cancelling, get_serial_number, get_shortcut,
-    get_volume, has_audio_modes, has_auto_answer, has_auto_play_pause, has_battery_prompt,
-    has_custom_audio_modes, has_equalizer, has_immersive_audio, has_nc_settings,
-    has_noise_cancelling, has_noise_cancelling_steps, has_pairing_toggle, has_party_mode,
-    has_self_voice, has_shortcut, join_party, read_notification, reset_audio_mode, send_media_key,
-    set_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause, set_battery_prompt,
-    set_equalizer_band, set_immersive_audio, set_language_keep_prompts, set_motion_auto_off,
-    set_name, set_noise_cancelling, set_noise_cancelling_favorites, set_noise_cancelling_level,
-    set_pairing, set_party_mode, set_prompt_language, set_remember_audio_mode,
-    set_remember_noise_cancelling, set_self_voice, set_shortcut, set_shortcut_event,
-    set_voice_prompts, set_volume, shortcut_event, take_volume_change, write_audio_mode,
-    DeviceStatusReport, PairedDevice, PairedDevices,
+    get_noise_cancelling_steps, get_paired_device, get_paired_devices, get_pairing, get_party_mode,
+    get_remember_audio_mode, get_remember_noise_cancelling, get_self_voice, get_serial_number,
+    get_shortcut, get_volume, has_audio_modes, has_auto_answer, has_auto_play_pause,
+    has_battery_prompt, has_custom_audio_modes, has_equalizer, has_immersive_audio,
+    has_nc_settings, has_noise_cancelling, has_noise_cancelling_steps, has_pairing_toggle,
+    has_party_mode, has_self_voice, has_shortcut, join_party, read_notification, reset_audio_mode,
+    send_media_key, set_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause,
+    set_battery_prompt, set_equalizer_band, set_immersive_audio, set_language_keep_prompts,
+    set_motion_auto_off, set_name, set_noise_cancelling, set_noise_cancelling_favorites,
+    set_noise_cancelling_level, set_pairing, set_party_mode, set_prompt_language,
+    set_remember_audio_mode, set_remember_noise_cancelling, set_self_voice, set_shortcut,
+    set_shortcut_event, set_voice_prompts, set_volume, shortcut_event, take_volume_change,
+    write_audio_mode, DeviceStatusReport, PairedDevice, PairedDevices,
 };
 pub use crate::types::{
     AudioModeSettings, AudioModeSlot, AutoOff, BdAddr, Device as DeviceInfo, DeviceStatus,
@@ -252,6 +252,11 @@ impl BoseDevice {
         take_volume_change(&mut self.conn)
     }
 
+    /// Whether the device is in pairing mode.
+    pub fn pairing(&mut self) -> BoseResult<bool> {
+        get_pairing(&mut self.conn)
+    }
+
     /// Toggle pairing discoverability.
     pub fn set_pairing(&mut self, on: bool) -> BoseResult<()> {
         set_pairing(&mut self.conn, if on { Pairing::On } else { Pairing::Off })
@@ -285,6 +290,11 @@ impl BoseDevice {
     /// Delete the custom audio mode in slot `index` (QC Ultra).
     pub fn reset_audio_mode(&mut self, index: u8) -> BoseResult<()> {
         reset_audio_mode(&mut self.conn, index)
+    }
+
+    /// Fetch the self-voice (sidetone) level.
+    pub fn self_voice(&mut self) -> BoseResult<SelfVoice> {
+        get_self_voice(&mut self.conn)
     }
 
     /// Set the self-voice (sidetone) level.

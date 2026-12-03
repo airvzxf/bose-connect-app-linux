@@ -86,6 +86,12 @@ pub struct DeviceSnapshot {
     /// Party mode; `None` on devices without it, or when the device
     /// did not answer.
     pub party_mode: Option<PartyMode>,
+    /// Self-voice level; `None` on devices without it, or when the
+    /// device did not answer.
+    pub self_voice: Option<SelfVoice>,
+    /// Whether the device is in pairing mode; `None` when it does not
+    /// say.
+    pub pairing: Option<bool>,
     /// Audio modes; `None` on devices without custom ones, or when the
     /// device did not answer.
     pub audio_modes: Option<AudioModes>,
@@ -361,6 +367,8 @@ impl MockService {
             device_bd_addr: state.device_bd_addr,
             audio: None,
             party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
+            self_voice: bose_connect::has_self_voice(state.device_id).then_some(state.self_voice),
+            pairing: Some(state.pairing_on),
             audio_modes: bose_connect::has_custom_audio_modes(state.device_id)
                 .then(|| state.audio_modes.clone()),
             audio_rate: None,
@@ -726,9 +734,10 @@ impl RealService {
                 }
                 devices.push(info.device);
             }
-            // Not every product answers these two (an ERROR packet,
-            // or no source connected); the snapshot shows them as
-            // unknown instead of failing.
+            // Not every product answers these (an ERROR packet, or no
+            // source connected); the snapshot shows them as unknown
+            // instead of failing.
+            let pairing = optional(dev.pairing())?;
             let active_device = optional(dev.active_device())?;
             let device_bd_addr = optional(dev.device_bd_addr())?;
             let volume = optional(dev.volume())?;
@@ -738,6 +747,11 @@ impl RealService {
                 .and_then(BdAddr::from_canonical);
             let party_mode = if bose_connect::has_party_mode(device_id) {
                 optional(dev.party_mode())?
+            } else {
+                None
+            };
+            let self_voice = if bose_connect::has_self_voice(device_id) {
+                optional(dev.self_voice())?
             } else {
                 None
             };
@@ -770,6 +784,8 @@ impl RealService {
                 device_bd_addr,
                 audio,
                 party_mode,
+                self_voice,
+                pairing,
                 audio_modes,
                 audio_rate,
                 avrcp_player,
