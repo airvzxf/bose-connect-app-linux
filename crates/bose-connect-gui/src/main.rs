@@ -1984,7 +1984,7 @@ mod tests {
 
     #[test]
     fn the_picked_value_shows_until_the_device_answers() {
-        use bose_connect::NoiseCancelling;
+        use bose_connect::{NoiseCancelling, SelfVoice};
         let (handle, _ticker) =
             runtime().block_on(async { bose_connect_gui::transport::spawn(None, None) });
         let mut m = model();
@@ -2000,11 +2000,17 @@ mod tests {
         before_call(&mut m, &AppMsg::SetVoicePrompts(false));
         assert_eq!(level(&m), Some(NoiseCancelling::Low));
 
+        let shown = |m: &AppModel| m.shown_snapshot().map(|s| (s.self_voice, s.pairing));
+        before_call(&mut m, &AppMsg::SetSelfVoice(SelfVoice::High));
+        before_call(&mut m, &AppMsg::SetPairing(true));
+        assert_eq!(shown(&m), Some((Some(SelfVoice::High), Some(true))));
+
         // It failed: back to what the device reported, and say so.
         let failed = Outcome::Snapshot(Err(anyhow::anyhow!("no answer")));
         apply(&mut m, set(), failed);
         m.device_busy = false;
         assert_eq!(level(&m), Some(NoiseCancelling::High));
+        assert_eq!(shown(&m), Some((Some(SelfVoice::Off), Some(false))));
         assert!(m.command_error.is_some_and(|e| e.contains("no answer")));
     }
 

@@ -28,9 +28,6 @@ history; the captures behind each protocol item are in
 - [ ] GUI: follow BlueZ's `PropertiesChanged` so the "Audio on this
       computer" row and the device menu update live instead of every
       60 s (or when the menu opens).
-- [ ] GUI: the self-voice row always shows "Medium" and the "Visible
-      for pairing" switch always starts off; read both from the
-      device like the other settings.
 - [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
       connects to this computer, music usually does not play until
       the headphones are disconnected and connected again; sometimes

@@ -102,6 +102,8 @@ captured by a contributor on the Bose Noise Cancelling Headphones
 | `set_remember_noise_cancelling`  | `01 0e 02 01 xx`                 | `docs/protocol.md`, capture (NC 700) |
 | `set_motion_auto_off`            | `01 14 02 01 xx`                 | `docs/protocol.md`, capture (NC 700) |
 | `enable_notifications`           | `09 02 02 <len> 01 <bits>`       | `docs/protocol.md`, capture (NC 700) |
+| `get_self_voice`                 | `01 0b 01 00`                    | `docs/protocol.md`, capture          |
+| `get_pairing`                    | `04 08 01 00`                    | `docs/protocol.md`, capture          |
 | `get_device_bd_addr`             | `00 06 01 00`                    | capture only                         |
 
 For these, a real-hardware capture is the source of truth. Note in

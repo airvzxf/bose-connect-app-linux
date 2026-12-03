@@ -311,6 +311,8 @@ impl AppModel {
                 // The low 5 bits are the language; the rest are flags.
                 status.language = (status.language & !0x1f) | (*language as u8 & 0x1f);
             }
+            AppMsg::SetSelfVoice(level) => asked.self_voice = Some(*level),
+            AppMsg::SetPairing(on) => asked.pairing = Some(*on),
             AppMsg::SetName(name) => asked.name.clone_from(name),
             AppMsg::SetAudioMode(slot) => {
                 if let Some(modes) = asked.audio_modes.as_mut() {

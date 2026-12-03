@@ -440,9 +440,11 @@ from a laptop was verified in the app and with the button.
 
 Read `07` and `01`; meaning unknown.
 
-### `01 0b` self voice (C) — `set_self_voice(level)`
+### `01 0b` self voice (C) — `self_voice()`, `set_self_voice(level)`
 
 ```text
+> 01 0b 01 00                       # read: QC Ultra, QC35 II, NC 700
+< 01 0b 03 03 01 xx 0f
 > 01 0b 02 02 01 xx
 < 01 0b 03 03 01 xx 0f
 # xx: 00 off, 01 high, 02 medium, 03 low
@@ -598,9 +600,13 @@ BlueZ when the target is this computer, and otherwise with
 The library treats "no byte before the receive timeout" as success.
 Whether a late reply follows is not known.
 
-### `04 08` pairing mode (C) — `set_pairing(on)`
+### `04 08` pairing mode (C) — `pairing()`, `set_pairing(on)`
 
 ```text
+> 04 08 01 00                       # read: QC Ultra 1.6.7
+< 04 08 03 01 xx
+> 04 08 01 00                       # read: QC35 II 4.8.1
+< 04 08 06 02 xx 01
 > 04 08 05 01 xx
 < 04 08 06 01 xx
 # xx: 00 off, 01 on
@@ -626,6 +632,16 @@ Entering pairing mode disconnected both audio sources (the laptop and
 the phone); the control connection stayed open. Leaving it does not
 reconnect them, and the speaker then took a few seconds to answer a
 new connection.
+
+QC35 II, firmware 4.8.1 (2026-12-03): pairing mode disconnected the
+phone, and the laptop stayed connected.
+
+QC Ultra, firmware 1.6.7 (2026-12-03): `04 08 05 01 01` is answered with
+`04 08 07 00`, and a Bluetooth scan then found the headphones (it did not
+while they were only disconnected from the laptop). In one of two tries
+the link to the laptop dropped; after the other the phone was
+disconnected. Every later read, over a new connection, returned `00`. The
+device is not in `has_pairing_toggle`, and the GUI hides the switch.
 
 ### Party and stereo mode — `join_party()`, `set_party_mode()`
 

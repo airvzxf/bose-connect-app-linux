@@ -117,11 +117,13 @@ const GET_PAIRED_DEVICES_SEND: [u8; 4] = [0x04, 0x04, 0x01, 0x00];
 
 const SET_PAIRING_SEND: [u8; 5] = [0x04, 0x08, 0x05, 0x01, 0x00];
 
-const GET_PAIRING_SEND: [u8; 4] = [0x04, 0x08, 0x01, 0x00];
+const PAIRING: (u8, u8) = (0x04, 0x08);
 
 /// The C packet ended with a third payload byte `38` that its length
 /// byte (`02`) does not cover; it is dropped (see [`set_self_voice`]).
 const SET_SELF_VOICE_SEND: [u8; 6] = [0x01, 0x0b, 0x02, 0x02, 0x01, 0x00];
+
+const GET_SELF_VOICE_SEND: [u8; 4] = [0x01, 0x0b, 0x01, 0x00];
 
 // ---------------------------------------------------------------------------
 // Media / volume / audio-routing commands. These are NOT in the
@@ -844,14 +846,20 @@ pub fn set_pairing<I: BoseIo>(io: &mut I, pairing: Pairing) -> BoseResult<()> {
     }
 }
 
+/// Whether the device is in pairing mode (`04 08`): the first byte of
+/// the reply, `04 08 03 01 <flag>` on a QC Ultra (firmware 1.6.7) and a
+/// SoundLink Color II (4.0.1), `04 08 06 02 <flag> <other>` on a QC35 II
+/// (4.8.1) and an NC 700 (1.8.2).
+pub fn get_pairing<I: BoseIo>(io: &mut I) -> BoseResult<bool> {
+    Ok(get_byte(io, PAIRING)? != 0)
+}
+
 /// Read `04 08` until its first byte is `pairing`, for up to
 /// [`PAIRING_CONFIRM_TIMEOUT`].
 fn confirm_pairing_flag<I: BoseIo>(io: &mut I, pairing: Pairing) -> BoseResult<()> {
     let deadline = Instant::now() + PAIRING_CONFIRM_TIMEOUT;
     loop {
-        io.bose_send(&GET_PAIRING_SEND)?;
-        let state = read_response(io, 0x04, 0x08)?;
-        let flag = *state.first().ok_or(BoseError::AckMismatch)?;
+        let flag = get_byte(io, PAIRING)?;
         if flag == pairing as u8 {
             return Ok(());
         }
@@ -859,6 +867,17 @@ fn confirm_pairing_flag<I: BoseIo>(io: &mut I, pairing: Pairing) -> BoseResult<(
             return Err(unconfirmed(pairing as u8, flag));
         }
         std::thread::sleep(PAIRING_CONFIRM_INTERVAL);
+    }
+}
+
+/// The self-voice level (`01 0b`): reply `01 0b 03 03 01 <level> 0f`
+/// on a QC Ultra (firmware 1.6.7), a QC35 II (4.8.1) and an NC 700
+/// (1.8.2).
+pub fn get_self_voice<I: BoseIo>(io: &mut I) -> BoseResult<SelfVoice> {
+    io.bose_send(&GET_SELF_VOICE_SEND)?;
+    match read_response(io, 0x01, 0x0b)?[..] {
+        [0x01, level, ..] => SelfVoice::from_u8(level).ok_or(BoseError::AckMismatch),
+        _ => Err(BoseError::AckMismatch),
     }
 }
 

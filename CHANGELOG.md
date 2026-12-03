@@ -15,6 +15,15 @@ the project uses [Semantic Versioning](https://semver.org/).
   types.
 * `--prompt-language` and the GUI change the prompt language on the QC
   Ultra. In the library: `set_language_keep_prompts()`.
+* Library: `BoseDevice::self_voice()` and `pairing()` read the
+  self-voice level and the pairing mode.
+
+### Fixed
+
+* GUI: the self-voice row and the "Visible for pairing" switch show the
+  device's own values instead of always "Medium" and off.
+* GUI: "Visible for pairing" is hidden on devices without support for
+  it, such as the QC Ultra, where it dropped the connection.
 
 ### Removed
 

@@ -86,6 +86,12 @@ pub struct DeviceSnapshot {
     /// Party mode; `None` on devices without it, or when the device
     /// did not answer.
     pub party_mode: Option<PartyMode>,
+    /// Self-voice level; `None` on devices without it, or when the
+    /// device did not answer.
+    pub self_voice: Option<SelfVoice>,
+    /// Whether the device is in pairing mode; `None` on devices without
+    /// the switch, or when the device did not answer.
+    pub pairing: Option<bool>,
     /// Audio modes; `None` on devices without custom ones, or when the
     /// device did not answer.
     pub audio_modes: Option<AudioModes>,
@@ -361,6 +367,8 @@ impl MockService {
             device_bd_addr: state.device_bd_addr,
             audio: None,
             party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
+            self_voice: bose_connect::has_self_voice(state.device_id).then_some(state.self_voice),
+            pairing: bose_connect::has_pairing_toggle(state.device_id).then_some(state.pairing_on),
             audio_modes: bose_connect::has_custom_audio_modes(state.device_id)
                 .then(|| state.audio_modes.clone()),
             audio_rate: None,
@@ -741,6 +749,16 @@ impl RealService {
             } else {
                 None
             };
+            let pairing = if bose_connect::has_pairing_toggle(device_id) {
+                optional(dev.pairing())?
+            } else {
+                None
+            };
+            let self_voice = if bose_connect::has_self_voice(device_id) {
+                optional(dev.self_voice())?
+            } else {
+                None
+            };
             let audio_modes = if bose_connect::has_custom_audio_modes(device_id) {
                 optional(read_audio_modes(dev))?
             } else {
@@ -770,6 +788,8 @@ impl RealService {
                 device_bd_addr,
                 audio,
                 party_mode,
+                self_voice,
+                pairing,
                 audio_modes,
                 audio_rate,
                 avrcp_player,
