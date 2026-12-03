@@ -29,7 +29,8 @@ history; the captures behind each protocol item are in
       putting the widget back, and keep the value the user picked on
       screen while "Waiting for the device…" is shown (it shows the
       old value until the answer arrives).
-- [ ] QC Ultra: create and edit custom audio modes (`1f 06` SET).
+- [ ] GUI: create, change and delete custom audio modes (QC Ultra);
+      the CLI has `--save-mode` and `--delete-mode`.
 - [ ] QC Ultra: change the prompt language from the laptop. The CLI
       refuses it until it is tested there; the write now keeps the
       other bits of the byte (`0x80`, voice prompts).
@@ -51,7 +52,7 @@ history; the captures behind each protocol item are in
 - [ ] QC Ultra prompt-language byte: bit 6 was set in English (`e1`)
       but not in Spanish (`a6`), firmware 1.6.7. Find what it means
       before writing the language from the laptop.
-- [ ] QC Ultra: decode `1f 08`, `1f 02`, the audio-mode settings
+- [ ] QC Ultra: decode `1f 08`, `1f 02`, the other audio-mode settings
       bytes and the "Source / multipoint" settings.
 - [ ] QC Ultra: it sends notifications to a second client only after
       a subscription (`09 02`). Block 5 (volume) works, firmware

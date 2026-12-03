@@ -31,12 +31,12 @@ use std::time::{Duration, Instant};
 use crate::error::{unconfirmed, BoseError, BoseResult};
 use crate::io::BoseIo;
 use crate::types::{
-    AutoOff, BdAddr, Device, DeviceStatus, DevicesConnected, EqBand, EqualizerBand, ImmersiveAudio,
-    MediaKey, MusicStatus, NoiseCancelling, NoiseCancellingFavorites, NoiseCancellingSteps,
-    Notification, Pairing, PartyMode, PlayState, PromptLanguage, SelfVoice, ShortcutAction, Volume,
-    MAX_AUDIO_MODES, MAX_NAME_PACK_LEN_HELPER, MAX_NUM_DEVICES, NC700_HEADPHONES,
-    NOISE_CANCELLING_0C, NOISE_CANCELLING_14, NOISE_CANCELLING_20, QC45_HEADPHONES,
-    QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II, VP_ENABLE_BIT,
+    AudioModeSettings, AudioModeSlot, AutoOff, BdAddr, Device, DeviceStatus, DevicesConnected,
+    EqBand, EqualizerBand, ImmersiveAudio, MediaKey, MusicStatus, NoiseCancelling,
+    NoiseCancellingFavorites, NoiseCancellingSteps, Notification, Pairing, PartyMode, PlayState,
+    PromptLanguage, SelfVoice, ShortcutAction, Volume, MAX_AUDIO_MODES, MAX_NAME_PACK_LEN_HELPER,
+    MAX_NUM_DEVICES, NC700_HEADPHONES, NOISE_CANCELLING_0C, NOISE_CANCELLING_14,
+    NOISE_CANCELLING_20, QC45_HEADPHONES, QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II, VP_ENABLE_BIT,
 };
 
 // Re-export the helper that wraps CN_BASE_PACK_LEN + MAX_NAME_LEN - 1
@@ -236,6 +236,13 @@ const GET_AUDIO_MODE_CONFIG_SEND_PREFIX: [u8; 4] = [0x1f, 0x06, 0x01, 0x01];
 const AUDIO_MODE_NAME_OFFSET: usize = 6;
 /// Width of the NUL-padded mode name field.
 const AUDIO_MODE_NAME_LEN: usize = 32;
+/// Length of a `1f 06` payload.
+const AUDIO_MODE_CONFIG_LEN: usize = 47;
+const SET_AUDIO_MODE_CONFIG_SEND_PREFIX: [u8; 4] = [0x1f, 0x06, 0x02, 39];
+const RESET_AUDIO_MODE_SEND_PREFIX: [u8; 4] = [0x1f, 0x09, 0x05, 0x01];
+/// Strongest noise cancelling of an audio mode; the device counts the
+/// other way round (`0` strongest).
+const AUDIO_MODE_MAX_NC: u8 = 10;
 /// Name the device reports for an unused audio-mode slot.
 const AUDIO_MODE_EMPTY_NAME: &str = "None";
 
@@ -317,6 +324,13 @@ pub fn has_self_voice(device_id: u16) -> bool {
 /// (`0x4066`) and the QC45 (`0x4039`), both verified on hardware.
 pub fn has_audio_modes(device_id: u16) -> bool {
     matches!(device_id, QC_ULTRA_HEADPHONES | QC45_HEADPHONES)
+}
+
+/// `has_custom_audio_modes` is true for devices whose free audio-mode
+/// slots can be written: the QC Ultra Headphones (`0x4066`), verified
+/// on hardware.
+pub fn has_custom_audio_modes(device_id: u16) -> bool {
+    matches!(device_id, QC_ULTRA_HEADPHONES)
 }
 
 /// `has_equalizer` is true for devices with the `01 07` equalizer:
@@ -1357,6 +1371,112 @@ pub fn get_audio_modes<I: BoseIo>(io: &mut I) -> BoseResult<Vec<(u8, String)>> {
         }
     }
     Ok(modes)
+}
+
+/// Everything stored in audio-mode slot `index` (QC Ultra).
+pub fn get_audio_mode_slot<I: BoseIo>(io: &mut I, index: u8) -> BoseResult<AudioModeSlot> {
+    let mut send = [0u8; 5];
+    send[..4].copy_from_slice(&GET_AUDIO_MODE_CONFIG_SEND_PREFIX);
+    send[4] = index;
+    io.bose_send(&send)?;
+    parse_audio_mode_slot(index, &read_response(io, 0x1f, 0x06)?)
+}
+
+/// Create or replace the audio mode in slot `index` (QC Ultra, firmware
+/// 1.6.7). Refuses the slots of the built-in modes.
+pub fn write_audio_mode<I: BoseIo>(
+    io: &mut I,
+    index: u8,
+    mode: &AudioModeSettings,
+) -> BoseResult<()> {
+    let name = mode.name.as_bytes();
+    if name.is_empty()
+        || name.len() >= AUDIO_MODE_NAME_LEN
+        || name.contains(&0)
+        || mode.name == AUDIO_MODE_EMPTY_NAME
+    {
+        return Err(BoseError::InvalidArgument(format!(
+            "audio mode name must have 1 to {} bytes and not be {AUDIO_MODE_EMPTY_NAME:?}, got {:?}",
+            AUDIO_MODE_NAME_LEN - 1,
+            mode.name
+        )));
+    }
+    if mode.noise_cancelling > AUDIO_MODE_MAX_NC {
+        return Err(BoseError::InvalidArgument(format!(
+            "noise cancelling must be in 0..={AUDIO_MODE_MAX_NC}, got {}",
+            mode.noise_cancelling
+        )));
+    }
+    if mode.wind_block && mode.noise_cancelling != AUDIO_MODE_MAX_NC {
+        return Err(BoseError::InvalidArgument(format!(
+            "wind block needs noise cancelling {AUDIO_MODE_MAX_NC}"
+        )));
+    }
+    require_editable_slot(io, index)?;
+
+    let mut send = [0u8; 43];
+    send[..4].copy_from_slice(&SET_AUDIO_MODE_CONFIG_SEND_PREFIX);
+    send[4] = index;
+    send[5..7].copy_from_slice(&mode.prompt);
+    send[7..7 + name.len()].copy_from_slice(name);
+    send[39] = AUDIO_MODE_MAX_NC - mode.noise_cancelling;
+    // Byte 40 stays 0, the only value tried.
+    send[41] = mode.immersive_audio as u8;
+    send[42] = u8::from(mode.wind_block);
+    io.bose_send(&send)?;
+
+    let stored = parse_audio_mode_slot(index, &read_response(io, 0x1f, 0x06)?)?;
+    if stored.mode.as_ref() != Some(mode) {
+        return Err(BoseError::AckMismatch);
+    }
+    Ok(())
+}
+
+/// Delete the audio mode in slot `index` (QC Ultra, firmware 1.6.7):
+/// the slot becomes free. Refuses the slots of the built-in modes.
+pub fn reset_audio_mode<I: BoseIo>(io: &mut I, index: u8) -> BoseResult<()> {
+    require_editable_slot(io, index)?;
+    let mut send = [0u8; 5];
+    send[..4].copy_from_slice(&RESET_AUDIO_MODE_SEND_PREFIX);
+    send[4] = index;
+    io.bose_send(&send)?;
+    read_response(io, 0x1f, 0x09).map(|_| ())
+}
+
+fn require_editable_slot<I: BoseIo>(io: &mut I, index: u8) -> BoseResult<()> {
+    if get_audio_mode_slot(io, index)?.editable {
+        return Ok(());
+    }
+    Err(BoseError::InvalidArgument(format!(
+        "audio mode slot {index} holds a built-in mode"
+    )))
+}
+
+fn parse_audio_mode_slot(index: u8, payload: &[u8]) -> BoseResult<AudioModeSlot> {
+    if payload.len() < AUDIO_MODE_CONFIG_LEN || payload[0] != index {
+        return Err(BoseError::AckMismatch);
+    }
+    let field = &payload[AUDIO_MODE_NAME_OFFSET..AUDIO_MODE_NAME_OFFSET + AUDIO_MODE_NAME_LEN];
+    let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
+    let name = String::from_utf8_lossy(&field[..end]).into_owned();
+    let mode = if name.is_empty() || name == AUDIO_MODE_EMPTY_NAME {
+        None
+    } else {
+        Some(AudioModeSettings {
+            name,
+            prompt: [payload[1], payload[2]],
+            noise_cancelling: AUDIO_MODE_MAX_NC
+                .checked_sub(payload[42])
+                .ok_or(BoseError::AckMismatch)?,
+            immersive_audio: ImmersiveAudio::from_u8(payload[44]).ok_or(BoseError::AckMismatch)?,
+            wind_block: payload[46] != 0,
+        })
+    };
+    Ok(AudioModeSlot {
+        index,
+        editable: payload[3] != 0,
+        mode,
+    })
 }
 
 /// Switch to the audio mode in slot `index` (QC Ultra, QC45).

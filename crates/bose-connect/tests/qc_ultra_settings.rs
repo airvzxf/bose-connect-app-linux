@@ -10,11 +10,14 @@ use std::thread;
 use std::time::Duration;
 
 use bose_connect::protocol::{
-    get_battery_prompt, get_equalizer, get_immersive_audio, get_shortcut, set_auto_answer_calls,
-    set_auto_off, set_auto_play_pause, set_battery_prompt, set_equalizer_band, set_immersive_audio,
-    set_remember_audio_mode, set_shortcut,
+    get_audio_mode_slot, get_battery_prompt, get_equalizer, get_immersive_audio, get_shortcut,
+    reset_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause, set_battery_prompt,
+    set_equalizer_band, set_immersive_audio, set_remember_audio_mode, set_shortcut,
+    write_audio_mode,
 };
-use bose_connect::{AutoOff, BoseError, EqBand, EqualizerBand, ImmersiveAudio, ShortcutAction};
+use bose_connect::{
+    AudioModeSettings, AutoOff, BoseError, EqBand, EqualizerBand, ImmersiveAudio, ShortcutAction,
+};
 
 /// How long a client call may take before the test calls it hung.
 const HANG_LIMIT: Duration = Duration::from_secs(5);
@@ -342,4 +345,111 @@ fn the_shortcut_set_to_immersive_audio() {
         |c| set_shortcut(c, ShortcutAction::ImmersiveAudio),
     );
     assert!(result.is_ok(), "got {result:?}");
+}
+
+// Custom audio modes, captured on 2026-12-03 (firmware 1.6.7).
+const SLOT_4_FREE: &str = "1f 06 03 2f 04 00 00 01 00 00 4e 6f 6e 65 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0d 0a 00 00 01 00";
+const SLOT_4_TEST_MODE: &str = "1f 06 03 2f 04 00 00 01 01 00 50 72 75 65 62 61 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0d 05 00 00 01 00";
+const SLOT_4_WIND_BLOCK: &str = "1f 06 03 2f 04 00 00 01 01 00 50 72 75 65 62 61 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0d 00 00 00 01 01";
+const SLOT_0_QUIET: &str = "1f 06 03 2f 00 00 01 00 00 01 51 75 69 65 74 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
+
+fn test_mode() -> AudioModeSettings {
+    AudioModeSettings {
+        name: "Prueba".into(),
+        prompt: [0, 0],
+        noise_cancelling: 5,
+        immersive_audio: ImmersiveAudio::Off,
+        wind_block: false,
+    }
+}
+
+#[test]
+fn write_audio_mode_in_a_free_slot() {
+    run_against_device(
+        |device| {
+            expect_request(device, "1f 06 01 01 04");
+            answer(device, SLOT_4_FREE);
+            expect_request(device, "1f 06 02 27 04 00 00 50 72 75 65 62 61 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 05 00 00 00");
+            answer(device, SLOT_4_TEST_MODE);
+        },
+        |c| write_audio_mode(c, 4, &test_mode()),
+    )
+    .unwrap();
+}
+
+#[test]
+fn audio_mode_slot_reads_wind_block() {
+    let slot = run_against_device(
+        |device| {
+            expect_request(device, "1f 06 01 01 04");
+            answer(device, SLOT_4_WIND_BLOCK);
+        },
+        |c| get_audio_mode_slot(c, 4),
+    )
+    .unwrap();
+    assert!(slot.editable);
+    let expected = AudioModeSettings {
+        noise_cancelling: 10,
+        wind_block: true,
+        ..test_mode()
+    };
+    assert_eq!(slot.mode, Some(expected));
+}
+
+#[test]
+fn reset_audio_mode_frees_the_slot() {
+    run_against_device(
+        |device| {
+            expect_request(device, "1f 06 01 01 04");
+            answer(device, SLOT_4_TEST_MODE);
+            expect_request(device, "1f 09 05 01 04");
+            answer(device, "1f 09 06 00");
+        },
+        |c| reset_audio_mode(c, 4),
+    )
+    .unwrap();
+}
+
+#[test]
+fn built_in_audio_modes_are_not_written() {
+    let results = run_against_device(
+        |device| {
+            for _ in 0..2 {
+                expect_request(device, "1f 06 01 01 00");
+                answer(device, SLOT_0_QUIET);
+            }
+            expect_nothing_more(device);
+        },
+        |c| [write_audio_mode(c, 0, &test_mode()), reset_audio_mode(c, 0)],
+    );
+    for result in results {
+        assert!(matches!(result, Err(BoseError::InvalidArgument(_))));
+    }
+}
+
+#[test]
+fn invalid_audio_modes_are_not_sent() {
+    let invalid = [
+        AudioModeSettings {
+            name: "None".into(),
+            ..test_mode()
+        },
+        AudioModeSettings {
+            name: "x".repeat(32),
+            ..test_mode()
+        },
+        AudioModeSettings {
+            noise_cancelling: 11,
+            ..test_mode()
+        },
+        AudioModeSettings {
+            wind_block: true,
+            ..test_mode()
+        },
+    ];
+    for mode in invalid {
+        let result =
+            run_against_device(expect_nothing_more, move |c| write_audio_mode(c, 4, &mode));
+        assert!(matches!(result, Err(BoseError::InvalidArgument(_))));
+    }
 }

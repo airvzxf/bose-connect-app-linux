@@ -17,9 +17,9 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use bose_connect::protocol::language_from_arg;
 use bose_connect::{
-    AudioState, BdAddr, BoseDevice, BoseError, DeviceStatus, DevicesConnected, EqBand,
-    ImmersiveAudio, MediaKey, NoiseCancelling, PartyMode, PromptLanguage, SelfVoice,
-    ShortcutAction, VP_ENABLE_BIT,
+    AudioModeSettings, AudioModeSlot, AudioState, BdAddr, BoseDevice, BoseError, DeviceStatus,
+    DevicesConnected, EqBand, ImmersiveAudio, MediaKey, NoiseCancelling, PartyMode, PromptLanguage,
+    SelfVoice, ShortcutAction, VP_ENABLE_BIT,
 };
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::{ArgGroup, Parser, ValueHint};
@@ -130,6 +130,26 @@ struct Cli {
         group = "command"
     )]
     audio_mode: Option<String>,
+
+    /// Create or change a custom audio mode (QC Ultra), e.g.
+    /// `name=Focus,nc=7,immersive=still,wind=off`. nc: 0..=10 (10 is the
+    /// strongest). immersive: off, still, motion. wind: on (needs nc=10), off.
+    #[arg(
+        help_heading = "Sound",
+        long = "save-mode",
+        value_name = "SETTINGS",
+        group = "command"
+    )]
+    save_mode: Option<String>,
+
+    /// Delete a custom audio mode (QC Ultra). mode: its name or its slot index.
+    #[arg(
+        help_heading = "Sound",
+        long = "delete-mode",
+        value_name = "MODE",
+        group = "command"
+    )]
+    delete_mode: Option<String>,
 
     /// Change the noise-cancelling level. level: high, low, off. On
     /// the QC Ultra and QC45, use --audio-mode instead. On the NC 700,
@@ -588,6 +608,10 @@ fn dispatch(cli: Cli) -> Result<()> {
         println!("Party mode: {}", party_mode_name(device.party_mode()?));
     } else if let Some(mode) = cli.audio_mode.as_deref() {
         do_set_audio_mode(&mut device, mode)?;
+    } else if let Some(settings) = cli.save_mode.as_deref() {
+        do_save_mode(&mut device, settings)?;
+    } else if let Some(mode) = cli.delete_mode.as_deref() {
+        do_delete_mode(&mut device, mode)?;
     } else if let Some(hex) = cli.send_packet.as_deref() {
         do_send_packet(&mut device, hex)?;
     } else if let Some(level) = cli.set_volume {
@@ -937,6 +961,64 @@ fn do_set_audio_mode(device: &mut BoseDevice, mode: &str) -> Result<()> {
         })?;
     device.set_audio_mode(*index)?;
     println!("Audio mode: {}", name);
+    Ok(())
+}
+
+/// Every audio-mode slot, on a device with custom audio modes.
+fn custom_mode_slots(device: &mut BoseDevice) -> Result<Vec<AudioModeSlot>> {
+    let (device_id, _) = device.device_id()?;
+    if !bose_connect::has_custom_audio_modes(device_id) {
+        bail!("this device does not have custom audio modes");
+    }
+    (0..bose_connect::MAX_AUDIO_MODES)
+        .map(|index| Ok(device.audio_mode_slot(index)?))
+        .collect()
+}
+
+fn do_save_mode(device: &mut BoseDevice, settings: &str) -> Result<()> {
+    let changes = parse_mode_settings(settings)?;
+    let slots = custom_mode_slots(device)?;
+    let existing = slots.iter().find(|slot| {
+        slot.mode
+            .as_ref()
+            .is_some_and(|mode| mode.name.eq_ignore_ascii_case(&changes.name))
+    });
+    let slot = match existing {
+        Some(slot) if !slot.editable => {
+            bail!("{} is a built-in mode and cannot be changed", changes.name)
+        }
+        Some(slot) => slot,
+        None => slots
+            .iter()
+            .find(|slot| slot.editable && slot.mode.is_none())
+            .context("every audio mode slot is in use; delete one with --delete-mode")?,
+    };
+    let mode = changes.apply(slot.mode.as_ref());
+    device.write_audio_mode(slot.index, &mode)?;
+    println!("Saved audio mode: {} (slot {})", mode.name, slot.index);
+    Ok(())
+}
+
+fn do_delete_mode(device: &mut BoseDevice, wanted: &str) -> Result<()> {
+    let slots = custom_mode_slots(device)?;
+    let (slot, mode) = slots
+        .iter()
+        .filter_map(|slot| Some((slot, slot.mode.as_ref()?)))
+        .find(|(slot, mode)| {
+            mode.name.eq_ignore_ascii_case(wanted) || slot.index.to_string() == wanted
+        })
+        .with_context(|| format!("unknown audio mode {wanted:?}"))?;
+    if !slot.editable {
+        bail!("{} is a built-in mode and cannot be deleted", mode.name);
+    }
+    if device.audio_mode()? == slot.index {
+        bail!(
+            "{} is the current mode; switch to another one first (--audio-mode)",
+            mode.name
+        );
+    }
+    device.reset_audio_mode(slot.index)?;
+    println!("Deleted audio mode: {}", mode.name);
     Ok(())
 }
 
@@ -1423,6 +1505,66 @@ fn parse_equalizer(s: &str) -> Result<Vec<(EqBand, i8)>> {
         .collect()
 }
 
+/// The settings named in a `--save-mode` argument.
+#[derive(Debug, Default, PartialEq)]
+struct ModeChanges {
+    name: String,
+    noise_cancelling: Option<u8>,
+    immersive_audio: Option<ImmersiveAudio>,
+    wind_block: Option<bool>,
+}
+
+impl ModeChanges {
+    /// The mode to store: what was not named keeps the value of
+    /// `current`, or in a new mode is the strongest noise cancelling
+    /// with the rest off.
+    fn apply(self, current: Option<&AudioModeSettings>) -> AudioModeSettings {
+        AudioModeSettings {
+            name: self.name,
+            prompt: current.map_or([0, 0], |mode| mode.prompt),
+            noise_cancelling: self
+                .noise_cancelling
+                .unwrap_or_else(|| current.map_or(10, |mode| mode.noise_cancelling)),
+            immersive_audio: self.immersive_audio.unwrap_or_else(|| {
+                current.map_or(ImmersiveAudio::Off, |mode| mode.immersive_audio)
+            }),
+            wind_block: self
+                .wind_block
+                .unwrap_or_else(|| current.is_some_and(|mode| mode.wind_block)),
+        }
+    }
+}
+
+/// `name=Focus,nc=7,immersive=still,wind=off` (only the name is required).
+fn parse_mode_settings(s: &str) -> Result<ModeChanges> {
+    let mut changes = ModeChanges::default();
+    for pair in s.split(',') {
+        let (key, value) = pair
+            .split_once('=')
+            .with_context(|| format!("invalid mode setting {pair:?}: use setting=value"))?;
+        let value = value.trim();
+        match key.trim() {
+            "name" => changes.name = value.to_owned(),
+            "nc" => {
+                changes.noise_cancelling = Some(
+                    value
+                        .parse()
+                        .with_context(|| format!("invalid nc value {value:?}"))?,
+                );
+            }
+            "immersive" => changes.immersive_audio = Some(parse_immersive_audio(value)?),
+            "wind" => changes.wind_block = Some(parse_switch("wind", value)?),
+            other => {
+                bail!("invalid mode setting {other:?}: use name, nc, immersive or wind")
+            }
+        }
+    }
+    if changes.name.is_empty() {
+        bail!("the mode needs a name: name=Focus");
+    }
+    Ok(changes)
+}
+
 fn parse_immersive_audio(s: &str) -> Result<ImmersiveAudio> {
     Ok(match s {
         "off" => ImmersiveAudio::Off,
@@ -1551,6 +1693,30 @@ mod tests {
             ErrorKind::TimedOut
         ))));
         assert!(!is_link_lost(&BoseError::AckMismatch));
+    }
+
+    #[test]
+    fn mode_settings() {
+        let changes = parse_mode_settings("name=My focus, nc=7,immersive=still").unwrap();
+        let current = AudioModeSettings {
+            name: "my focus".into(),
+            prompt: [0, 0x22],
+            noise_cancelling: 10,
+            immersive_audio: ImmersiveAudio::Off,
+            wind_block: false,
+        };
+        assert_eq!(
+            changes.apply(Some(&current)),
+            AudioModeSettings {
+                name: "My focus".into(),
+                noise_cancelling: 7,
+                immersive_audio: ImmersiveAudio::Still,
+                ..current
+            }
+        );
+        for bad in ["nc=7", "name=", "name=a,nc=x", "name=a,wind=maybe", "Focus"] {
+            assert!(parse_mode_settings(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
