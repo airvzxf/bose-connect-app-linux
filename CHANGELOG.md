@@ -8,6 +8,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+* `--audio-state` and the GUI no longer say that a QC Ultra which
+  connected by itself has no working audio stream: with BlueZ 5.88 that
+  stream plays. The reconnect hint now shows only when BlueZ has no
+  media transport for the device. In the library,
+  `AudioState::classify` takes only the transport states, and
+  `DEVICE_STARTED_STREAM_FAILS` is gone.
 * CLI: `--disconnect-device` with this computer's own address no
   longer fails with "connection reset by peer" after a QC35 II obeyed
   it; the result is checked with BlueZ instead. A disconnect of
