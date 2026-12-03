@@ -31,9 +31,6 @@ history; the captures behind each protocol item are in
       old value until the answer arrives).
 - [ ] GUI: create, change and delete custom audio modes (QC Ultra);
       the CLI has `--save-mode` and `--delete-mode`.
-- [ ] QC Ultra: change the prompt language from the laptop. The CLI
-      refuses it until it is tested there; the write now keeps the
-      other bits of the byte (`0x80`, voice prompts).
 - [ ] GUI: follow BlueZ's `PropertiesChanged` so the "Audio on this
       computer" row and the device menu update live instead of every
       60 s (or when the menu opens).
@@ -49,9 +46,6 @@ history; the captures behind each protocol item are in
 
 ## Protocol questions (need hardware; batch them with the party-mode session)
 
-- [ ] QC Ultra prompt-language byte: bit 6 was set in English (`e1`)
-      but not in Spanish (`a6`), firmware 1.6.7. Find what it means
-      before writing the language from the laptop.
 - [ ] QC Ultra: decode `1f 08`, `1f 02`, the other audio-mode settings
       bytes and the "Source / multipoint" settings.
 - [ ] QC Ultra: it sends notifications to a second client only after

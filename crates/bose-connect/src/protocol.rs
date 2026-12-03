@@ -394,17 +394,6 @@ pub fn shortcut_event(device_id: u16) -> u8 {
     }
 }
 
-/// `has_legacy_settings` is false for devices on which changing the
-/// prompt *language* has not been tested: the QC Ultra, whose
-/// 7-byte prompt-language payload differs from the QC35's 1 byte. The
-/// CLI refuses `--prompt-language` there. The QC45 sends the same 7
-/// bytes, and its language write was verified on hardware (firmware
-/// 4.0.4). Auto-off and voice prompts follow the layout the device
-/// reports and work on all of them.
-pub fn has_legacy_settings(device_id: u16) -> bool {
-    !matches!(device_id, QC_ULTRA_HEADPHONES)
-}
-
 /// `has_pairing_toggle` is a new predicate that does not exist
 /// in the original C code. It mirrors [`has_self_voice`] but
 /// for the `--pairing` flag (which controls RFCOMM
@@ -1157,10 +1146,36 @@ pub fn set_prompt_language<I: BoseIo>(io: &mut I, language_byte: u8) -> BoseResu
     let mut send = SET_PROMPT_LANGUAGE_SEND;
     send[BYTES_POSITION_4] = language_byte;
     io.bose_send(&send)?;
+    confirm_prompt_language(io, language_byte)
+}
 
+/// Change the language on the QC Ultra, keeping its voice-prompts and
+/// battery-prompt settings: `01 03 02 02 <language byte> <battery prompt>`
+/// (verified on hardware, firmware 1.6.7, with English and Spanish).
+/// The headphones set the bits `0x80` and `0x40` of the language byte
+/// themselves. Devices with the 1-byte layout:
+/// [`BoseError::InvalidArgument`].
+pub fn set_language_keep_prompts<I: BoseIo>(
+    io: &mut I,
+    language: PromptLanguage,
+) -> BoseResult<()> {
+    io.bose_send(&GET_PROMPT_LANGUAGE_SEND)?;
+    let current = wide_prompt_payload(read_response(io, 0x01, 0x03)?)?;
+
+    let mut send = [0u8; 6];
+    send[..4].copy_from_slice(&SET_BATTERY_PROMPT_SEND_PREFIX);
+    send[4] = language_byte(current[0] & VP_ENABLE_BIT, language);
+    send[5] = current[PROMPT_LANGUAGE_WIDE_LEN - 1];
+    io.bose_send(&send)?;
+    confirm_prompt_language(io, send[4])
+}
+
+/// Wait until the device reports `language_byte`: first in the answer to
+/// the write, then with a GET for up to 2 s.
+fn confirm_prompt_language<I: BoseIo>(io: &mut I, language_byte: u8) -> BoseResult<()> {
     // Compare the language and the prompts bit only: the NC 700 drops the
     // unknown flag in bit 6 when it stores the byte (`e1` is read back as
-    // `a1`).
+    // `a1`), and the QC Ultra sets bits 7 and 6 itself.
     let sent_clean = language_byte & (LANGUAGE_CODE_MASK | VP_ENABLE_BIT);
     let deadline = Instant::now() + PROMPT_LANGUAGE_CONFIRM_TIMEOUT;
     let mut got = get_prompt_language(io);
@@ -2206,8 +2221,7 @@ mod tests {
     }
 
     /// Audio modes, equalizer and shortcut on the QC Ultra and
-    /// the QC45; the other QC Ultra settings on the QC Ultra only; the
-    /// 1-byte prompt-language layout on neither.
+    /// the QC45; the other QC Ultra settings on the QC Ultra only.
     #[test]
     fn audio_mode_device_ids() {
         assert!(has_audio_modes(0x4066));
@@ -2230,9 +2244,6 @@ mod tests {
             assert!(!has(0x4014));
         }
         assert!(has_self_voice(0x4039));
-        assert!(!has_legacy_settings(0x4066));
-        assert!(has_legacy_settings(0x4039));
-        assert!(has_legacy_settings(0x4020));
     }
 
     /// Changing the language keeps the voice-prompts bit and the

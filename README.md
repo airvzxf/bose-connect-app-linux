@@ -331,8 +331,7 @@ bose-connect-app-linux AA:BB:CC:DD:EE:FF --save-mode name=Focus,nc=7           #
 bose-connect-app-linux AA:BB:CC:DD:EE:FF --delete-mode Focus
 ```
 
-Refused on purpose: `--prompt-language` (the language write is
-untested there) and `--send-media-key pause` (on firmware 1.6.7 it
+Refused on purpose: `--send-media-key pause` (on firmware 1.6.7 it
 locks media control until the phone reconnects). See
 [`docs/protocol.md`](docs/protocol.md) for the captures.
 
