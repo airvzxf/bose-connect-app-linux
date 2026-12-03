@@ -254,13 +254,13 @@ QC Ultra (1.6.7) sends 7 bytes:
 < 01 03 03 07 a6 00 01 81 5e 01 01
 ```
 
-| Byte    | Meaning                                                      |
-| ------- | ------------------------------------------------------------ |
-| 1, low 5 bits | language (`06` Spanish; `01` English in an older capture `e1`) |
-| 1, `0x20` | "Connections and phone calls" prompts (the voice-prompts bit) |
-| 1, `0x80`, `0x40` | unknown (`0x80` always set; `0x40` seen with English) |
-| 2–6     | unknown, constant (`00 01 81 5e 01`)                         |
-| 7       | "Battery level at power-on" prompt — `set_battery_prompt(on)` |
+| Byte              | Meaning                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| 1, low 5 bits     | language (`06` Spanish; `01` English in an older capture `e1`)         |
+| 1, `0x20`         | "Connections and phone calls" prompts (the voice-prompts bit)          |
+| 1, `0x80`, `0x40` | unknown (`0x80` always set; `0x40` set with English, not with Spanish) |
+| 2–6               | unknown, constant (`00 01 81 5e 01`)                                   |
+| 7                 | "Battery level at power-on" prompt — `set_battery_prompt(on)`          |
 
 QC45 (4.0.4) sends the same 7 bytes, `81 00 01 81 5e 00 00` (English,
 prompts off), but has no battery prompt: `01 03 02 02 81 01` is
@@ -290,9 +290,20 @@ twice; a few seconds later it worked.
 
 Writes verified from a laptop: `01 03 02 01 86` (prompts off, the
 1-byte QC35 form) and `01 03 02 02 a6 00` / `a6 01` (battery prompt off
-/ on). The 7-byte write `01 03 02 07 …` changes byte 1 only. Changing
-the language itself has not been tried on the QC Ultra, so the CLI
-refuses `--prompt-language` there.
+/ on). The 7-byte write `01 03 02 07 …` changes byte 1 only.
+
+Language write, verified on a QC Ultra, firmware 1.6.7, with the battery
+prompt off (the second byte must repeat its current value):
+
+```text
+> 01 03 02 02 21 00                 # English
+< 01 03 03 07 e1 00 01 81 5e 01 00
+> 01 03 02 02 26 00                 # Spanish
+< 01 03 03 07 a6 00 01 81 5e 01 00
+```
+
+The headphones set the bits `0x80` and `0x40` themselves. Other languages
+have not been tried.
 
 ### `01 04` auto-off — `set_auto_off(minutes)`
 

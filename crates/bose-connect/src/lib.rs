@@ -75,16 +75,16 @@ pub use crate::protocol::{
     get_noise_cancelling_steps, get_paired_device, get_paired_devices, get_party_mode,
     get_remember_audio_mode, get_remember_noise_cancelling, get_serial_number, get_shortcut,
     get_volume, has_audio_modes, has_auto_answer, has_auto_play_pause, has_battery_prompt,
-    has_custom_audio_modes, has_equalizer, has_immersive_audio, has_legacy_settings,
-    has_nc_settings, has_noise_cancelling, has_noise_cancelling_steps, has_pairing_toggle,
-    has_party_mode, has_self_voice, has_shortcut, join_party, read_notification, reset_audio_mode,
-    send_media_key, set_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause,
-    set_battery_prompt, set_equalizer_band, set_immersive_audio, set_motion_auto_off, set_name,
-    set_noise_cancelling, set_noise_cancelling_favorites, set_noise_cancelling_level, set_pairing,
-    set_party_mode, set_prompt_language, set_remember_audio_mode, set_remember_noise_cancelling,
-    set_self_voice, set_shortcut, set_shortcut_event, set_voice_prompts, set_volume,
-    shortcut_event, take_volume_change, write_audio_mode, DeviceStatusReport, PairedDevice,
-    PairedDevices,
+    has_custom_audio_modes, has_equalizer, has_immersive_audio, has_nc_settings,
+    has_noise_cancelling, has_noise_cancelling_steps, has_pairing_toggle, has_party_mode,
+    has_self_voice, has_shortcut, join_party, read_notification, reset_audio_mode, send_media_key,
+    set_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause, set_battery_prompt,
+    set_equalizer_band, set_immersive_audio, set_language_keep_prompts, set_motion_auto_off,
+    set_name, set_noise_cancelling, set_noise_cancelling_favorites, set_noise_cancelling_level,
+    set_pairing, set_party_mode, set_prompt_language, set_remember_audio_mode,
+    set_remember_noise_cancelling, set_self_voice, set_shortcut, set_shortcut_event,
+    set_voice_prompts, set_volume, shortcut_event, take_volume_change, write_audio_mode,
+    DeviceStatusReport, PairedDevice, PairedDevices,
 };
 pub use crate::types::{
     AudioModeSettings, AudioModeSlot, AutoOff, BdAddr, Device as DeviceInfo, DeviceStatus,
@@ -198,8 +198,13 @@ impl BoseDevice {
     }
 
     /// Set the prompt language while preserving the current
-    /// voice-prompts on/off state and the other bits of the byte.
+    /// voice-prompts on/off state and the other bits of the byte. The
+    /// QC Ultra also keeps its battery prompt.
     pub fn set_language_keep_voice_prompts(&mut self, language: PromptLanguage) -> BoseResult<()> {
+        let (device_id, _) = self.device_id()?;
+        if has_battery_prompt(device_id) {
+            return set_language_keep_prompts(&mut self.conn, language);
+        }
         let status = self.device_status()?;
         self.set_prompt_language(crate::protocol::language_byte(status.language, language))
     }

@@ -1117,16 +1117,6 @@ impl OverviewPage {
         if let Some(pos) = selected {
             lang_row.set_selected(pos as u32);
         }
-        // Same rule as the CLI: no language write where its payload
-        // layout has not been tested.
-        if model
-            .snapshot
-            .as_ref()
-            .is_some_and(|s| !bose_connect::has_legacy_settings(s.device_id))
-        {
-            lang_row.set_sensitive(false);
-            lang_row.set_subtitle(&t!("prompt-language-read-only"));
-        }
 
         let s_lang = sender.clone();
         lang_row.connect_selected_notify(move |r| {

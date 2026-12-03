@@ -12,11 +12,12 @@ use std::time::Duration;
 use bose_connect::protocol::{
     get_audio_mode_slot, get_battery_prompt, get_equalizer, get_immersive_audio, get_shortcut,
     reset_audio_mode, set_auto_answer_calls, set_auto_off, set_auto_play_pause, set_battery_prompt,
-    set_equalizer_band, set_immersive_audio, set_remember_audio_mode, set_shortcut,
-    write_audio_mode,
+    set_equalizer_band, set_immersive_audio, set_language_keep_prompts, set_remember_audio_mode,
+    set_shortcut, write_audio_mode,
 };
 use bose_connect::{
-    AudioModeSettings, AutoOff, BoseError, EqBand, EqualizerBand, ImmersiveAudio, ShortcutAction,
+    AudioModeSettings, AutoOff, BoseError, EqBand, EqualizerBand, ImmersiveAudio, PromptLanguage,
+    ShortcutAction,
 };
 
 /// How long a client call may take before the test calls it hung.
@@ -187,6 +188,40 @@ fn a_device_with_the_1_byte_language_layout_has_no_battery_prompt() {
         matches!(result, Err(BoseError::InvalidArgument(_))),
         "got {result:?}"
     );
+}
+
+// ---- prompt language ----
+
+/// Captured on 2026-12-03: the device sets bits 7 and 6 itself.
+#[test]
+fn changing_the_language_keeps_the_prompts() {
+    let result = run_against_device(
+        |d| {
+            expect_request(d, "01 03 01 00");
+            answer(d, "01 03 03 07 a6 00 01 81 5e 01 00");
+            expect_request(d, "01 03 02 02 21 00");
+            answer(d, "01 03 03 07 e1 00 01 81 5e 01 00");
+        },
+        |c| set_language_keep_prompts(c, PromptLanguage::En),
+    );
+    assert!(result.is_ok(), "got {result:?}");
+}
+
+/// Both prompt settings are copied from the current payload. These
+/// payloads are not captures: they are the ones above with the voice
+/// prompts off and the battery prompt on.
+#[test]
+fn changing_the_language_copies_the_current_prompts() {
+    let result = run_against_device(
+        |d| {
+            expect_request(d, "01 03 01 00");
+            answer(d, "01 03 03 07 c1 00 01 81 5e 01 01");
+            expect_request(d, "01 03 02 02 06 01");
+            answer(d, "01 03 03 07 86 00 01 81 5e 01 01");
+        },
+        |c| set_language_keep_prompts(c, PromptLanguage::Es),
+    );
+    assert!(result.is_ok(), "got {result:?}");
 }
 
 // ---- equalizer ----

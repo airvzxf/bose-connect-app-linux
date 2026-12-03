@@ -540,7 +540,6 @@ fn dispatch(cli: Cli) -> Result<()> {
     } else if let Some(lang) = cli.prompt_language.as_deref() {
         let parsed = language_from_arg(lang)
             .ok_or_else(|| anyhow::anyhow!("invalid prompt language argument: {lang}"))?;
-        require_legacy_settings(&mut device, "prompt-language")?;
         device.set_language_keep_voice_prompts(parsed)?;
     } else if let Some(switch) = cli.voice_prompts.as_deref() {
         let on = parse_voice_prompts(switch)?;
@@ -931,16 +930,6 @@ fn eq_band_name(band: EqBand) -> &'static str {
         EqBand::Mid => "mid",
         EqBand::Treble => "treble",
     }
-}
-
-/// Refuse `setting` on devices whose payload layout for it is not
-/// the 1-byte QC35 one, rather than writing a guessed value.
-fn require_legacy_settings(device: &mut BoseDevice, setting: &str) -> Result<()> {
-    let (device_id, _) = device.device_id()?;
-    if !bose_connect::has_legacy_settings(device_id) {
-        bail!("{setting} is not supported on this device yet");
-    }
-    Ok(())
 }
 
 fn do_set_audio_mode(device: &mut BoseDevice, mode: &str) -> Result<()> {

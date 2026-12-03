@@ -814,18 +814,8 @@ impl DeviceService for RealService {
     }
 
     fn set_language(&self, lang: PromptLanguage, _voice: bool) -> Result<DeviceSnapshot> {
-        self.set_and_read(|dev| {
-            let (device_id, _) = dev.device_id()?;
-            if !bose_connect::has_legacy_settings(device_id) {
-                // Same guard as the CLI: the QC Ultra's 7-byte
-                // language payload has not been written from here.
-                return Err(BoseError::InvalidArgument(
-                    "the prompt language cannot be changed on this device yet".into(),
-                ));
-            }
-            // Keeps the voice-prompts bit and the device's other bits.
-            dev.set_language_keep_voice_prompts(lang)
-        })
+        // Keeps the voice-prompts bit and the device's other settings.
+        self.set_and_read(|dev| dev.set_language_keep_voice_prompts(lang))
     }
 
     fn set_voice_prompts(&self, on: bool) -> Result<DeviceSnapshot> {

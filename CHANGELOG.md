@@ -13,6 +13,13 @@ the project uses [Semantic Versioning](https://semver.org/).
   `BoseDevice::audio_mode_slot()`, `write_audio_mode()`,
   `reset_audio_mode()` and the `AudioModeSlot` and `AudioModeSettings`
   types.
+* `--prompt-language` and the GUI change the prompt language on the QC
+  Ultra. In the library: `set_language_keep_prompts()`.
+
+### Removed
+
+* Library (breaking): `has_legacy_settings`, which was only false for
+  the QC Ultra's prompt language.
 
 ## [0.9.0][] - 2026-12-02
 
