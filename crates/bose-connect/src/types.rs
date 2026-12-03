@@ -618,6 +618,36 @@ impl ImmersiveAudio {
     }
 }
 
+/// One audio-mode slot of the QC Ultra (`1f 06`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioModeSlot {
+    /// Slot index.
+    pub index: u8,
+    /// Whether the slot holds a user's mode (or is free for one). The
+    /// built-in modes cannot be changed.
+    pub editable: bool,
+    /// The stored mode, or `None` if the slot is free.
+    pub mode: Option<AudioModeSettings>,
+}
+
+/// Settings of an audio mode of the QC Ultra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioModeSettings {
+    /// Name, 1 to 31 bytes.
+    pub name: String,
+    /// Bytes 1 and 2 of the slot, different in every built-in mode.
+    /// `00 00` works for a new mode; keep them when changing a mode.
+    pub prompt: [u8; 2],
+    /// Noise cancelling, `0` (hears the surroundings) to `10`
+    /// (strongest).
+    pub noise_cancelling: u8,
+    /// Immersive audio.
+    pub immersive_audio: ImmersiveAudio,
+    /// Wind block. The device only keeps it with the strongest noise
+    /// cancelling.
+    pub wind_block: bool,
+}
+
 /// Party mode of a SoundLink Color II (`04 0b`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]

@@ -975,7 +975,39 @@ The settings bytes of the three built-in modes:
 | 2    | Immersion | `00 22 00 00 01`   | `00 00 00 00 00 00 02 00 00`    |
 | 3–9  | None      | `00 00 01 00 00`   | `00 00 00 0d 0a 00 00 01 00`    |
 
-Creating or editing modes (`1f 06` SET) is not known yet.
+### Custom audio modes — `write_audio_mode`, `reset_audio_mode`
+
+Verified on a QC Ultra, firmware 1.6.7, 2026-12-03, in the free slot 4:
+
+```text
+# Create or replace the mode of a slot (39-byte payload)
+> 1f 06 02 27 04 00 00 <name, NUL-padded to 32 bytes> 05 00 00 00
+< 1f 06 03 2f 04 00 00 01 01 00 <name> 00 00 00 0d 05 00 00 01 00
+
+> 1f 03 05 02 04 00                 # Switch to it
+< 1f 03 06 01 04
+> 01 05 01 00                       # its noise cancelling is in use
+< 01 05 03 03 0b 05 03
+
+> 1f 09 05 01 04                    # Delete it: the slot reads "None" again
+< 1f 09 06 00
+```
+
+The last four bytes of the write are the noise cancelling (`00`
+strongest, `0a` hears the surroundings), a byte only tried as `00`, the
+immersive audio and the wind block. In the 47-byte reply, counting from
+0:
+
+| Byte | Meaning                                                              |
+| ---- | -------------------------------------------------------------------- |
+| 3    | `01` in the slots for the user's modes                               |
+| 4    | `01` once such a slot holds a mode                                   |
+| 42   | noise cancelling                                                     |
+| 44   | immersive audio (`00` off, `01` still, `02` motion)                  |
+| 46   | wind block; with `01`, a noise cancelling of `03` was stored as `00` |
+
+Writing the slots of the built-in modes (0–2) has not been tried; the
+library refuses it.
 
 Other functions of the block:
 

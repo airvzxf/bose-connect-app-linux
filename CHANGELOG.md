@@ -6,6 +6,14 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+### Added
+
+* `--save-mode` creates or changes a custom audio mode on the QC Ultra
+  and `--delete-mode` deletes it. In the library:
+  `BoseDevice::audio_mode_slot()`, `write_audio_mode()`,
+  `reset_audio_mode()` and the `AudioModeSlot` and `AudioModeSettings`
+  types.
+
 ## [0.9.0][] - 2026-12-02
 
 ### Added

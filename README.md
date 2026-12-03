@@ -135,6 +135,8 @@ Device information:
 
 Sound:
   -m, --audio-mode <MODE>          Switch the audio mode (QC Ultra, QC45). mode: its name (quiet, aware, immersion, …) or its slot index
+      --save-mode <SETTINGS>       Create or change a custom audio mode (QC Ultra), e.g. `name=Focus,nc=7,immersive=still,wind=off`. nc: 0..=10 (10 is the strongest). immersive: off, still, motion. wind: on (needs nc=10), off
+      --delete-mode <MODE>         Delete a custom audio mode (QC Ultra). mode: its name or its slot index
   -c, --noise-cancelling <LEVEL>   Change the noise-cancelling level. level: high, low, off. On the QC Ultra and QC45, use --audio-mode instead. On the NC 700, level: off, high or 0..=10 (0 is off, as in the Bose Music app)
       --equalizer <BANDS>          Set equalizer bands (QC Ultra, QC45, NC 700), e.g. `bass=4,mid=0,treble=-3`. Each in -10..=10
       --immersive-audio <SETTING>  Immersive audio (QC Ultra). setting: off, still, motion
@@ -325,6 +327,8 @@ bose-connect-app-linux AA:BB:CC:DD:EE:FF --auto-play-pause on          # on, off
 bose-connect-app-linux AA:BB:CC:DD:EE:FF --auto-answer off             # on, off
 bose-connect-app-linux AA:BB:CC:DD:EE:FF --remember-mode on            # on, off
 bose-connect-app-linux AA:BB:CC:DD:EE:FF --shortcut immersive          # battery, immersive, assistant, spotify, off
+bose-connect-app-linux AA:BB:CC:DD:EE:FF --save-mode name=Focus,nc=7           # also immersive=off|still|motion, wind=on|off
+bose-connect-app-linux AA:BB:CC:DD:EE:FF --delete-mode Focus
 ```
 
 Refused on purpose: `--prompt-language` (the language write is
