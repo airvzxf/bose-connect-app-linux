@@ -675,6 +675,13 @@ stays `02` and nothing audible changes: there is no left/right swap.
 A speaker that is not joined echoes `02` once and keeps mode `00`, so
 the library reads the mode back after a switch.
 
+The QC Ultra Headphones (firmware 1.6.7) do not have this function:
+
+```text
+> 04 0b 01 00
+< 04 0b 04 01 04          # ERROR 04
+```
+
 **Leave** — a Disconnect of the other speaker:
 
 ```text
