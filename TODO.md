@@ -50,8 +50,9 @@ history; the captures behind each protocol item are in
 - [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
       connects to this computer, music usually does not play until
       the headphones are disconnected and connected again; sometimes
-      it works the first time. Find out whether KDE, BlueZ or the
-      distribution causes it.
+      it works the first time. With BlueZ 5.88 a test tone was heard
+      on 3 of 3 connections; whether BlueZ, PipeWire or the kernel
+      fixed it is unknown. Close this if it does not come back.
 
 ## Protocol questions (need hardware; batch them with the party-mode session)
 
@@ -60,8 +61,9 @@ history; the captures behind each protocol item are in
       before writing the language from the laptop.
 - [ ] QC Ultra: decode `1f 08`, `1f 02`, the audio-mode settings
       bytes and the "Source / multipoint" settings.
-- [ ] QC Ultra: it sends no notifications to a second client. Find
-      out whether it needs a subscription request.
+- [ ] QC Ultra: it sends notifications to a second client only after
+      a subscription (`09 02`). Block 5 (volume) works, firmware
+      1.6.7; try the other blocks.
 - [ ] QC Ultra media keys: play/pause (`01`) never completes and
       locks every key and the phone's own controls until the phone
       reconnects. The CLI and the GUI refuse it there.
