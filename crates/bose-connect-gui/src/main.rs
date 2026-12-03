@@ -1049,6 +1049,11 @@ fn before_call(model: &mut AppModel, msg: &AppMsg) -> bool {
             model.party_error = None;
             true
         }
+        // systemd can take seconds to start the service.
+        AppMsg::EnableAvrcpPlayer => {
+            model.avrcp_player_busy = true;
+            true
+        }
         // Settings the user changed: keep the controls disabled until
         // the device answers. Not the volume slider (it sends while it
         // moves) and not the media keys (nothing to wait for).
@@ -1142,6 +1147,7 @@ struct Shown {
     party_busy: bool,
     party_error: Option<String>,
     device_busy: bool,
+    avrcp_player_busy: bool,
     /// What plays, without the position: the window advances that by
     /// itself, so a new position alone does not redraw the page.
     music: Option<bose_connect_gui::services::NowPlaying>,
@@ -1157,6 +1163,7 @@ impl Shown {
             party_busy: model.party_busy,
             party_error: model.party_error.clone(),
             device_busy: model.device_busy,
+            avrcp_player_busy: model.avrcp_player_busy,
             music: model.music.clone().map(|mut m| {
                 m.position = None;
                 m
@@ -1622,14 +1629,17 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             Outcome::Text(Err(e)) => model.log_error(format!("44.1 kHz: {e}")),
             _ => {}
         },
-        M::EnableAvrcpPlayer => match outcome.snapshot() {
-            Ok(snap) => {
-                model.log_success("started mpris-proxy, now and at every login");
-                model.snapshot = Some(snap);
-                model.connection = ConnectionState::Connected;
+        M::EnableAvrcpPlayer => {
+            model.avrcp_player_busy = false;
+            match outcome.snapshot() {
+                Ok(snap) => {
+                    model.log_success("started mpris-proxy, now and at every login");
+                    model.snapshot = Some(snap);
+                    model.connection = ConnectionState::Connected;
+                }
+                Err(e) => model.log_error(format!("mpris-proxy: {e}")),
             }
-            Err(e) => model.log_error(format!("mpris-proxy: {e}")),
-        },
+        }
         M::ApplyProfile(profile) => {
             model.log_info(format!("applying profile {}", profile.label()));
             // Apply each setting sequentially. We forward through
@@ -1917,6 +1927,19 @@ mod tests {
         m.connection = ConnectionState::Connected;
         assert!(!before_call(&mut m, &AppMsg::SetVolume(10)));
         assert!(!m.device_busy);
+    }
+
+    #[test]
+    fn starting_mpris_proxy_shows_until_it_ends() {
+        let mut m = model();
+        m.connection = ConnectionState::Connected;
+        let idle = Shown::of(&m);
+        assert!(before_call(&mut m, &AppMsg::EnableAvrcpPlayer));
+        assert!(m.avrcp_player_busy);
+        assert!(Shown::of(&m) != idle, "the end redraws the page");
+        let failed = Outcome::Snapshot(Err(anyhow::anyhow!("no systemd")));
+        apply(&mut m, AppMsg::EnableAvrcpPlayer, failed);
+        assert!(!m.avrcp_player_busy);
     }
 
     #[test]

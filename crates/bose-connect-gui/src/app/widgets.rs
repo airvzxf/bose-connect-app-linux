@@ -632,6 +632,7 @@ fn bluez_audio_row(state: bose_connect::AudioState) -> adw::ActionRow {
 /// computer's volume alone. `None` when `mpris-proxy` runs.
 fn avrcp_player_row(
     player: crate::services::mpris::AvrcpPlayer,
+    starting: bool,
     sender: &flume::Sender<AppMsg>,
 ) -> Option<adw::ActionRow> {
     use crate::services::mpris::AvrcpPlayer;
@@ -646,6 +647,13 @@ fn avrcp_player_row(
     row.add_prefix(&icon);
     if player == AvrcpPlayer::Missing {
         row.set_subtitle(&t!("avrcp-player-missing"));
+        return Some(row);
+    }
+    if starting {
+        row.set_subtitle(&t!("avrcp-player-starting"));
+        let spinner = adw::Spinner::new();
+        spinner.set_valign(gtk::Align::Center);
+        row.add_suffix(&spinner);
         return Some(row);
     }
     row.set_subtitle(&t!("avrcp-player-stopped"));
@@ -969,7 +977,7 @@ impl OverviewPage {
             // Fila 3: sin mpris-proxy, los cambios de volumen del
             // dispositivo no llegan a este equipo.
             if let Some(player) = snapshot.avrcp_player {
-                if let Some(row) = avrcp_player_row(player, sender) {
+                if let Some(row) = avrcp_player_row(player, model.avrcp_player_busy, sender) {
                     audio_group.add(&row);
                 }
             }
