@@ -18,6 +18,7 @@ use bose_connect_gui::services::device::{
     DeviceService, DeviceSnapshot, MockScenario, MockService, RealService,
 };
 use bose_connect_gui::services::notifications::{NotificationLevel, Notifications};
+use bose_connect_gui::t;
 use bose_connect_gui::transport;
 
 /// How often the GUI re-reads a real device.
@@ -535,7 +536,7 @@ fn activate(
             // redraw to put it back.
             let device_failed =
                 matches!(outcome, Outcome::Snapshot(Err(_)) | Outcome::Volume(Err(_)));
-            let reconnect = {
+            let (reconnect, command_error) = {
                 let mut guard = pump_model.borrow_mut();
                 let address = guard.active_address();
                 apply(&mut guard, msg, outcome);
@@ -546,8 +547,9 @@ fn activate(
                 }
                 if device_rx.is_empty() {
                     guard.device_busy = false;
+                    guard.asked = None;
                 }
-                reconnect_lost(&mut guard)
+                (reconnect_lost(&mut guard), guard.command_error.take())
             };
             if let Some(address) = reconnect {
                 let _ = pump_tx.send(AppMsg::Connect(address));
@@ -573,9 +575,12 @@ fn activate(
             // the page after every device answer made it flicker (the
             // 60 s refresh of a real device usually returns the same
             // snapshot).
-            if changed || (real_device && device_failed) {
-                if let Some(handle) = pump_render.borrow().as_ref() {
+            if let Some(handle) = pump_render.borrow().as_ref() {
+                if changed || (real_device && device_failed) {
                     handle.rebuild();
+                }
+                if let Some(error) = command_error {
+                    handle.toast(&error);
                 }
             }
         }
@@ -1078,6 +1083,7 @@ fn before_call(model: &mut AppModel, msg: &AppMsg) -> bool {
             if model.connection == ConnectionState::Connected =>
         {
             model.modes_error = None;
+            model.ask(msg);
             model.device_busy = true;
             true
         }
@@ -1114,6 +1120,8 @@ fn lose_device(model: &mut AppModel, address: Option<String>) {
         "{name} stopped answering (switched off or out of range)"
     ));
     model.snapshot = None;
+    // The device card says it already.
+    model.command_error = None;
     model.history.clear();
     model.music = None;
     model.connection = ConnectionState::Lost(LostDevice::new(address));
@@ -1397,6 +1405,20 @@ fn log_restart(model: &mut AppModel, outcome: &Outcome) {
     }
 }
 
+/// The name of a source paired with the Bose device, else its address.
+fn source_name(model: &AppModel, address: bose_connect::BdAddr) -> String {
+    model
+        .snapshot
+        .iter()
+        .flat_map(|s| &s.devices)
+        .find(|d| d.address == address)
+        .and_then(|d| std::str::from_utf8(&d.name[..d.name_len]).ok())
+        .map_or_else(
+            || bose_connect_gui::i18n::format_address(address),
+            str::to_owned,
+        )
+}
+
 fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
     use bose_connect_gui::app::model::AppMsg as M;
     match msg {
@@ -1463,7 +1485,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set NC: {e}")),
+            Err(e) => model.command_failed("set NC", &t!("anc-title"), &e),
         },
         M::SetAutoOff(_) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1471,7 +1493,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set auto-off: {e}")),
+            Err(e) => model.command_failed("set auto-off", &t!("auto-off-title"), &e),
         },
         M::SetLanguage { .. } => match outcome.snapshot() {
             Ok(snap) => {
@@ -1479,7 +1501,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set lang: {e}")),
+            Err(e) => model.command_failed("set lang", &t!("prompt-language-title"), &e),
         },
         M::SetVoicePrompts(_) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1487,7 +1509,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set voice prompts: {e}")),
+            Err(e) => model.command_failed("set voice prompts", &t!("voice-prompts-title"), &e),
         },
         M::SetPairing(_) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1495,7 +1517,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set pairing: {e}")),
+            Err(e) => model.command_failed("set pairing", &t!("pairing-title"), &e),
         },
         M::SetName(name) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1503,7 +1525,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set name: {e}")),
+            Err(e) => model.command_failed("set name", &t!("hero-rename"), &e),
         },
         M::SetVolume(level) => match outcome {
             Outcome::Volume(Ok(volume)) => {
@@ -1515,14 +1537,14 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 }
                 model.connection = ConnectionState::Connected;
             }
-            Outcome::Volume(Err(e)) => model.log_error(format!("set volume: {e}")),
+            Outcome::Volume(Err(e)) => model.command_failed("set volume", &t!("volume-title"), &e),
             _ => {}
         },
         M::SendMediaKey(key) => match outcome.unit() {
             Ok(()) => {
                 model.log_success(format!("media key sent: {key:?}"));
             }
-            Err(e) => model.log_error(format!("media key: {e}")),
+            Err(e) => model.command_failed("media key", &t!("media-title"), &e),
         },
         M::RefreshMusic => {
             if let Outcome::Music(asked_at, result) = outcome {
@@ -1542,9 +1564,9 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 }
             }
         }
-        M::Playback { key, .. } => {
+        M::Playback { .. } => {
             if let Err(e) = outcome.unit() {
-                model.log_error(format!("{key:?}: {e}"));
+                model.command_failed("media key", &t!("media-title"), &e);
             }
         }
         M::SetSelfVoice(_) => match outcome.snapshot() {
@@ -1553,7 +1575,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("set self-voice: {e}")),
+            Err(e) => model.command_failed("set self-voice", &t!("self-voice-title"), &e),
         },
         M::PairedConnect(addr) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1562,7 +1584,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("connect device: {e}")),
+            Err(e) => model.command_failed("connect device", &source_name(model, addr), &e),
         },
         M::PairedDisconnect(addr) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1571,7 +1593,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("disconnect device: {e}")),
+            Err(e) => model.command_failed("disconnect device", &source_name(model, addr), &e),
         },
         M::PairedRemove(addr) => match outcome.snapshot() {
             Ok(snap) => {
@@ -1580,7 +1602,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 model.snapshot = Some(snap);
                 model.connection = ConnectionState::Connected;
             }
-            Err(e) => model.log_error(format!("remove device: {e}")),
+            Err(e) => model.command_failed("remove device", &source_name(model, addr), &e),
         },
         M::JoinParty { peer, .. } => {
             model.party_busy = false;
@@ -1647,6 +1669,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                     model.connection = ConnectionState::Connected;
                 }
                 Err(e) => {
+                    model.asked = None;
                     model.modes_error = Some(e.to_string());
                     model.log_error(format!("audio mode: {e}"));
                 }
@@ -1656,7 +1679,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             Outcome::Text(Ok(path)) => model.log_success(format!(
                 "wrote {path}; Bluetooth audio links opened from now on use 44.1 kHz"
             )),
-            Outcome::Text(Err(e)) => model.log_error(format!("44.1 kHz: {e}")),
+            Outcome::Text(Err(e)) => model.command_failed("44.1 kHz", &t!("party-rate-fix"), &e),
             _ => {}
         },
         M::EnableAvrcpPlayer => {
@@ -1667,7 +1690,7 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                     model.snapshot = Some(snap);
                     model.connection = ConnectionState::Connected;
                 }
-                Err(e) => model.log_error(format!("mpris-proxy: {e}")),
+                Err(e) => model.command_failed("mpris-proxy", &t!("avrcp-player-enable"), &e),
             }
         }
         M::ApplyProfile(profile) => {
@@ -1957,6 +1980,32 @@ mod tests {
         m.connection = ConnectionState::Connected;
         assert!(!before_call(&mut m, &AppMsg::SetVolume(10)));
         assert!(!m.device_busy);
+    }
+
+    #[test]
+    fn the_picked_value_shows_until_the_device_answers() {
+        use bose_connect::NoiseCancelling;
+        let (handle, _ticker) =
+            runtime().block_on(async { bose_connect_gui::transport::spawn(None, None) });
+        let mut m = model();
+        m.snapshot = MockService::new(handle).refresh().ok();
+        m.connection = ConnectionState::Connected;
+        let level = |m: &AppModel| m.shown_snapshot().map(|s| s.status.level);
+        assert_eq!(level(&m), Some(NoiseCancelling::High));
+
+        let set = || AppMsg::SetNoiseCancelling(NoiseCancelling::Low);
+        assert!(before_call(&mut m, &set()));
+        assert_eq!(level(&m), Some(NoiseCancelling::Low));
+        // A second change keeps the first one on screen.
+        before_call(&mut m, &AppMsg::SetVoicePrompts(false));
+        assert_eq!(level(&m), Some(NoiseCancelling::Low));
+
+        // It failed: back to what the device reported, and say so.
+        let failed = Outcome::Snapshot(Err(anyhow::anyhow!("no answer")));
+        apply(&mut m, set(), failed);
+        m.device_busy = false;
+        assert_eq!(level(&m), Some(NoiseCancelling::High));
+        assert!(m.command_error.is_some_and(|e| e.contains("no answer")));
     }
 
     #[test]

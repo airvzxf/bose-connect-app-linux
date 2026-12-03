@@ -25,10 +25,6 @@ history; the captures behind each protocol item are in
 
 ## Priority 3: other features
 
-- [ ] GUI: show a failed command (a toast, say) instead of only
-      putting the widget back, and keep the value the user picked on
-      screen while "Waiting for the device…" is shown (it shows the
-      old value until the answer arrives).
 - [ ] GUI: follow BlueZ's `PropertiesChanged` so the "Audio on this
       computer" row and the device menu update live instead of every
       60 s (or when the menu opens).

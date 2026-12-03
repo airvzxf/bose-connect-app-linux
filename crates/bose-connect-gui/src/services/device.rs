@@ -275,6 +275,8 @@ pub enum MockScenario {
     Speaker,
     /// The simulated device is a QC Ultra (audio modes).
     QcUltra,
+    /// Like `Connected`, but every setting fails after a while.
+    Failing,
 }
 
 impl MockScenario {
@@ -286,6 +288,7 @@ impl MockScenario {
             "no-devices" => Some(Self::NoDevices),
             "speaker" => Some(Self::Speaker),
             "qc-ultra" => Some(Self::QcUltra),
+            "failing" => Some(Self::Failing),
             _ => None,
         }
     }
@@ -303,6 +306,15 @@ impl MockService {
 
     pub fn with_scenario(handle: MockHandle, scenario: MockScenario) -> Self {
         Self { handle, scenario }
+    }
+
+    /// Fail like a device that does not answer, in that scenario.
+    fn answer(&self) -> Result<()> {
+        if self.scenario == MockScenario::Failing {
+            std::thread::sleep(Duration::from_secs(3));
+            bail!("no answer (simulated)");
+        }
+        Ok(())
     }
 
     fn snapshot(&self) -> DeviceSnapshot {
@@ -378,7 +390,10 @@ impl DeviceService for MockService {
     fn known_devices(&self) -> Result<Vec<PairedBose>> {
         let connected = matches!(
             self.scenario,
-            MockScenario::Connected | MockScenario::Speaker | MockScenario::QcUltra
+            MockScenario::Connected
+                | MockScenario::Speaker
+                | MockScenario::QcUltra
+                | MockScenario::Failing
         );
         let peer_on = self.scenario == MockScenario::Speaker;
         Ok(match self.scenario {
@@ -405,6 +420,7 @@ impl DeviceService for MockService {
     }
 
     fn set_name(&self, name: &str) -> Result<DeviceSnapshot> {
+        self.answer()?;
         transport::validate_name(name).map_err(|e| anyhow!(e))?;
         let mut state = self.handle.write();
         state.name = name.to_string();
@@ -412,6 +428,7 @@ impl DeviceService for MockService {
     }
 
     fn set_noise_cancelling(&self, level: NoiseCancelling) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         if bose_connect::has_noise_cancelling(state.device_id) {
             state.noise_cancelling = level;
@@ -422,6 +439,7 @@ impl DeviceService for MockService {
     }
 
     fn set_self_voice(&self, level: SelfVoice) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         if bose_connect::has_self_voice(state.device_id) {
             state.self_voice = level;
@@ -432,12 +450,14 @@ impl DeviceService for MockService {
     }
 
     fn set_auto_off(&self, minutes: AutoOffWire) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         state.auto_off = minutes;
         Ok(Self::snapshot_from(&state))
     }
 
     fn set_language(&self, lang: PromptLanguage, voice: bool) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         state.language = lang;
         state.voice_prompts_on = voice;
@@ -445,12 +465,14 @@ impl DeviceService for MockService {
     }
 
     fn set_voice_prompts(&self, on: bool) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         state.voice_prompts_on = on;
         Ok(Self::snapshot_from(&state))
     }
 
     fn set_pairing(&self, on: bool) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         if bose_connect::has_pairing_toggle(state.device_id) {
             state.pairing_on = on;
@@ -461,6 +483,7 @@ impl DeviceService for MockService {
     }
 
     fn connect_device(&self, addr: BdAddr) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         if let Some(slot) = state.paired.iter_mut().find(|(a, _, _)| *a == addr) {
             slot.2 = DeviceStatus::Connected;
@@ -469,6 +492,7 @@ impl DeviceService for MockService {
     }
 
     fn disconnect_device(&self, addr: BdAddr) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         if let Some(slot) = state.paired.iter_mut().find(|(a, _, _)| *a == addr) {
             slot.2 = DeviceStatus::Disconnected;
@@ -477,12 +501,14 @@ impl DeviceService for MockService {
     }
 
     fn remove_device(&self, addr: BdAddr) -> Result<DeviceSnapshot> {
+        self.answer()?;
         let mut state = self.handle.write();
         state.paired.retain(|(a, _, _)| *a != addr);
         Ok(Self::snapshot_from(&state))
     }
 
     fn set_volume(&self, level: u8) -> Result<bose_connect::Volume> {
+        self.answer()?;
         let mut state = self.handle.write();
         state.volume = level.min(state.volume_max);
         Ok(bose_connect::Volume {
@@ -492,6 +518,7 @@ impl DeviceService for MockService {
     }
 
     fn send_media_key(&self, _key: bose_connect::MediaKey) -> Result<()> {
+        self.answer()?;
         Ok(())
     }
 

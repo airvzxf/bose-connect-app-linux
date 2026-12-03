@@ -49,6 +49,7 @@ hero-connecting = Connecting to { $name }…
 hero-lost = { $name } is not answering
 hero-lost-detail = Switched off or out of range. The window connects again once it is back.
 device-busy = Waiting for the device…
+command-failed = { $what }: it did not work ({ $error })
 hero-failed = Could not connect
 hero-none = No device connected
 hero-pick = Pick a device to control it

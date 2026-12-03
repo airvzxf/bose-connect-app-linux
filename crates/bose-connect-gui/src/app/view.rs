@@ -17,11 +17,25 @@ use crate::app::widgets::{build_header_bar, HeaderBarWidgets, MyBosePage, Overvi
 /// the lifetime story stays simple.
 pub struct RenderHandle {
     rebuild: Box<dyn Fn()>,
+    toasts: adw::ToastOverlay,
 }
 
 impl RenderHandle {
     pub fn rebuild(&self) {
         (self.rebuild)();
+    }
+
+    /// Show `text` over the page for a few seconds, in place of the
+    /// message before it.
+    pub fn toast(&self, text: &str) {
+        // A toast's own title is one line; the reason can be longer.
+        let label = gtk::Label::new(Some(text));
+        label.set_wrap(true);
+        label.set_xalign(0.0);
+        let toast = adw::Toast::new("");
+        toast.set_custom_title(Some(&label));
+        self.toasts.dismiss_all();
+        self.toasts.add_toast(toast);
     }
 }
 
@@ -64,11 +78,14 @@ pub fn build_root(
     clamp.set_child(Some(&content_box));
     content_scroll.set_child(Some(&clamp));
 
-    toolbar_view.set_content(Some(&content_scroll));
+    let toasts = adw::ToastOverlay::new();
+    toasts.set_child(Some(&content_scroll));
+    toolbar_view.set_content(Some(&toasts));
 
     let _ = app;
 
-    let render_handle = build_render_handle(model_holder, sender, &content_box, header_widgets);
+    let render_handle =
+        build_render_handle(model_holder, sender, &content_box, header_widgets, toasts);
 
     (
         toolbar_view.upcast::<gtk::Widget>(),
@@ -83,12 +100,14 @@ fn build_render_handle(
     sender: &flume::Sender<AppMsg>,
     content_box: &GtkBox,
     header_widgets: HeaderBarWidgets,
+    toasts: adw::ToastOverlay,
 ) -> RenderHandle {
     let model_weak = std::rc::Rc::downgrade(model_holder);
     let content_box_weak = content_box.downgrade();
     let sender = sender.clone();
 
     RenderHandle {
+        toasts,
         rebuild: Box::new(move || {
             let content_box = match content_box_weak.upgrade() {
                 Some(w) => w,
