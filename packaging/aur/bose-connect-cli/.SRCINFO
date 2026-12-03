@@ -11,6 +11,6 @@ pkgbase = bose-connect-cli
 	depends = gcc-libs
 	depends = glibc
 	source = bose-connect-cli-0.9.0.tar.gz::https://github.com/airvzxf/bose-connect-app-linux/archive/refs/tags/v0.9.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = ba41a89af32e244097818eecfc1848b7a3dd0e55bd943f32897a725a6aa390d1
 
 pkgname = bose-connect-cli
