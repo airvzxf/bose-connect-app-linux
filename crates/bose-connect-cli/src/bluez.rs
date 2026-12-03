@@ -67,34 +67,29 @@ fn classify(objects: &ManagedObjects, address: &str) -> AudioState {
         let addr = string(props.get("Address")?)?;
         addr.eq_ignore_ascii_case(address).then(|| {
             let connected = props.get("Connected").and_then(boolean).unwrap_or(false);
-            let product = props
-                .get("Modalias")
-                .and_then(string)
-                .and_then(|m| bose_connect::audio_state::product_id_from_modalias(&m));
-            (path, connected, product)
+            (path, connected)
         })
     });
-    let Some((device_path, connected, product)) = device else {
-        return AudioState::classify::<&str, &str>(None, None, &[]);
+    let Some((device_path, connected)) = device else {
+        return AudioState::classify::<&str>(None, &[]);
     };
-    let transports: Vec<(String, String)> = objects
-        .iter()
-        .filter_map(|(path, ifaces)| Some((path, ifaces.get("org.bluez.MediaTransport1")?)))
-        .filter(|(_, props)| {
+    let transports: Vec<String> = objects
+        .values()
+        .filter_map(|ifaces| ifaces.get("org.bluez.MediaTransport1"))
+        .filter(|props| {
             props
                 .get("Device")
                 .and_then(|v| OwnedObjectPath::try_from(v.try_clone().ok()?).ok())
                 .is_some_and(|p| &p == device_path)
         })
-        .map(|(path, props)| {
-            let state = props
+        .map(|props| {
+            props
                 .get("State")
                 .and_then(string)
-                .unwrap_or_else(|| "idle".to_string());
-            (path.to_string(), state)
+                .unwrap_or_else(|| "idle".to_string())
         })
         .collect();
-    AudioState::classify(Some(connected), product, &transports)
+    AudioState::classify(Some(connected), &transports)
 }
 
 fn string(value: &OwnedVariant) -> Option<String> {

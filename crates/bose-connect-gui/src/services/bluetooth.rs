@@ -472,41 +472,32 @@ pub fn audio_state(address: &str) -> Option<bose_connect::AudioState> {
         let addr: String = props.lookup("Address").ok().flatten()?;
         addr.eq_ignore_ascii_case(address).then(|| {
             let connected: bool = props.lookup("Connected").ok().flatten().unwrap_or(false);
-            let product = props
-                .lookup::<String>("Modalias")
-                .ok()
-                .flatten()
-                .and_then(|m| bose_connect::audio_state::product_id_from_modalias(&m));
-            (path.clone(), connected, product)
+            (path.clone(), connected)
         })
     });
-    let Some((device_path, connected, product)) = device else {
-        return Some(bose_connect::AudioState::classify::<&str, &str>(
-            None,
-            None,
-            &[],
-        ));
+    let Some((device_path, connected)) = device else {
+        return Some(bose_connect::AudioState::classify::<&str>(None, &[]));
     };
-    let transports: Vec<(String, String)> = entries
+    let transports: Vec<String> = entries
         .iter()
-        .filter_map(|(path, ifaces)| {
+        .filter_map(|(_, ifaces)| {
             let props =
                 VariantDict::new(Some(&interface_props(ifaces, BLUEZ_TRANSPORT_INTERFACE)?));
             let device = props.lookup_value("Device", None)?;
             if device.str() != Some(device_path.as_str()) {
                 return None;
             }
-            let state = props
-                .lookup::<String>("State")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "idle".to_owned());
-            Some((path.clone(), state))
+            Some(
+                props
+                    .lookup::<String>("State")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "idle".to_owned()),
+            )
         })
         .collect();
     Some(bose_connect::AudioState::classify(
         Some(connected),
-        product,
         &transports,
     ))
 }
