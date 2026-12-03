@@ -171,6 +171,8 @@ pub struct AppModel {
     /// A command the user gave is waiting for the device's answer:
     /// the controls stay disabled until it arrives.
     pub device_busy: bool,
+    /// `mpris-proxy` is being started.
+    pub avrcp_player_busy: bool,
     /// The window is opening the connection to a lost device again by
     /// itself; if that fails, the device stays lost.
     pub auto_reconnect: Option<String>,
@@ -205,6 +207,7 @@ impl AppModel {
             party_busy: false,
             party_error: None,
             device_busy: false,
+            avrcp_player_busy: false,
             auto_reconnect: None,
             music: None,
             music_read_at: None,
