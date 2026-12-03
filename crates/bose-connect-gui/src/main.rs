@@ -189,6 +189,8 @@ fn main() -> anyhow::Result<()> {
             })
         } else if scenario == MockScenario::Speaker {
             Some(bose_connect_gui::transport::MockSeed::speaker())
+        } else if scenario == MockScenario::QcUltra {
+            Some(bose_connect_gui::transport::MockSeed::qc_ultra())
         } else {
             None
         };
@@ -1041,6 +1043,7 @@ fn before_call(model: &mut AppModel, msg: &AppMsg) -> bool {
         AppMsg::Connect(address) => {
             model.snapshot = None;
             model.history.clear();
+            model.modes_error = None;
             model.connection = ConnectionState::Connecting(address.clone());
             true
         }
@@ -1069,8 +1072,12 @@ fn before_call(model: &mut AppModel, msg: &AppMsg) -> bool {
         | AppMsg::PairedRemove(_)
         | AppMsg::ApplyProfile(_)
         | AppMsg::ToggleQuietMode
+        | AppMsg::SetAudioMode(_)
+        | AppMsg::SaveAudioMode { .. }
+        | AppMsg::DeleteAudioMode(_)
             if model.connection == ConnectionState::Connected =>
         {
+            model.modes_error = None;
             model.device_busy = true;
             true
         }
@@ -1146,6 +1153,7 @@ struct Shown {
     devices: Option<Vec<PairedBose>>,
     party_busy: bool,
     party_error: Option<String>,
+    modes_error: Option<String>,
     device_busy: bool,
     avrcp_player_busy: bool,
     /// What plays, without the position: the window advances that by
@@ -1162,6 +1170,7 @@ impl Shown {
             devices: model.host_devices.clone(),
             party_busy: model.party_busy,
             party_error: model.party_error.clone(),
+            modes_error: model.modes_error.clone(),
             device_busy: model.device_busy,
             avrcp_player_busy: model.avrcp_player_busy,
             music: model.music.clone().map(|mut m| {
@@ -1317,6 +1326,9 @@ fn call_service(service: &Arc<dyn DeviceService>, msg: &AppMsg, quiet_mode: bool
         M::JoinParty { peer, source } => party(service, service.join_party(*peer, *source)),
         M::LeaveParty(peer) => party(service, service.leave_party(*peer)),
         M::SetPartyMode(mode) => party(service, service.set_party_mode(*mode)),
+        M::SetAudioMode(slot) => snap(service.set_audio_mode(*slot)),
+        M::SaveAudioMode { slot, mode } => snap(service.save_audio_mode(*slot, mode)),
+        M::DeleteAudioMode(slot) => snap(service.delete_audio_mode(*slot)),
         M::Use44100 => Outcome::Text(
             bose_connect_gui::services::audio::use_44100_for_bluetooth()
                 .map(|path| path.display().to_string()),
@@ -1619,6 +1631,24 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
                 Err(e) => {
                     model.party_error = Some(e.to_string());
                     model.log_error(format!("party mode {mode:?}: {e}"));
+                }
+            }
+        }
+        M::SetAudioMode(_) | M::SaveAudioMode { .. } | M::DeleteAudioMode(_) => {
+            let done = match &msg {
+                M::SaveAudioMode { mode, .. } => format!("saved audio mode {}", mode.name),
+                M::DeleteAudioMode(slot) => format!("deleted the audio mode in slot {slot}"),
+                _ => "switched the audio mode".to_owned(),
+            };
+            match outcome.snapshot() {
+                Ok(snap) => {
+                    model.log_success(done);
+                    model.snapshot = Some(snap);
+                    model.connection = ConnectionState::Connected;
+                }
+                Err(e) => {
+                    model.modes_error = Some(e.to_string());
+                    model.log_error(format!("audio mode: {e}"));
                 }
             }
         }

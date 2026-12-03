@@ -104,6 +104,7 @@ The value picks what the simulated computer has paired:
 | `1` or `connected` | A headset, connected, and a speaker that is off |
 | `disconnected` | Both paired, neither connected: "connect to a device" |
 | `no-devices` | No Bose device paired: how to pair one |
+| `qc-ultra` | A QC Ultra, connected: its audio modes |
 
 ```bash
 BOSE_CONNECT_GUI_SIMULATOR=disconnected cargo run -p bose-connect-gui

@@ -11,14 +11,16 @@ use std::time::Duration;
 
 use bose_connect::types::Device as DeviceInfo;
 use bose_connect::{
-    BdAddr, DeviceStatus, DeviceStatusReport, DevicesConnected, NoiseCancelling, PairedDevices,
-    PromptLanguage, SelfVoice, MAX_NAME_LEN, VP_ENABLE_BIT,
+    AudioModeSettings, AudioModeSlot, BdAddr, DeviceStatus, DeviceStatusReport, DevicesConnected,
+    ImmersiveAudio, NoiseCancelling, PairedDevices, PromptLanguage, SelfVoice, MAX_NAME_LEN,
+    VP_ENABLE_BIT,
 };
 use parking_lot::RwLock;
 use tokio::sync::mpsc;
 use tokio::time::sleep;
 
 use crate::i18n::LANG_NAMES;
+use crate::services::device::AudioModes;
 
 /// Events the mock fires asynchronously. The GUI bridges these
 /// onto its model when the relevant flag is enabled.
@@ -70,6 +72,44 @@ impl MockSeed {
             ..Self::default()
         }
     }
+
+    /// A simulated QC Ultra, for the audio modes.
+    pub fn qc_ultra() -> Self {
+        Self {
+            name: "Bose QC Ultra Headphones".to_string(),
+            firmware: "1.6.7".to_string(),
+            device_id: 0x4066,
+            ..Self::default()
+        }
+    }
+}
+
+/// The QC Ultra's three built-in modes and its free slots.
+fn demo_audio_modes() -> AudioModes {
+    let built_in = [
+        ("Quiet", 10, ImmersiveAudio::Off),
+        ("Aware", 0, ImmersiveAudio::Off),
+        ("Immersion", 10, ImmersiveAudio::Motion),
+    ];
+    let slots = (0..bose_connect::MAX_AUDIO_MODES)
+        .map(|index| {
+            let mode = built_in.get(usize::from(index));
+            AudioModeSlot {
+                index,
+                editable: mode.is_none(),
+                mode: mode.map(
+                    |&(name, noise_cancelling, immersive_audio)| AudioModeSettings {
+                        name: name.to_owned(),
+                        prompt: [0, index + 1],
+                        noise_cancelling,
+                        immersive_audio,
+                        wind_block: false,
+                    },
+                ),
+            }
+        })
+        .collect();
+    AudioModes { current: 0, slots }
 }
 
 impl Default for MockSeed {
@@ -139,6 +179,8 @@ pub struct MockState {
     pub device_bd_addr: Option<BdAddr>,
     /// Party mode (simulated SoundLink Color II only).
     pub party_mode: bose_connect::PartyMode,
+    /// Audio modes (simulated QC Ultra only).
+    pub audio_modes: AudioModes,
 }
 
 impl From<MockSeed> for MockState {
@@ -173,6 +215,7 @@ impl From<MockSeed> for MockState {
             active_device: seed.active_device,
             device_bd_addr: seed.device_bd_addr,
             party_mode: bose_connect::PartyMode::Off,
+            audio_modes: demo_audio_modes(),
         }
     }
 }

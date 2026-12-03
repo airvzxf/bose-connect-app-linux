@@ -990,6 +990,11 @@ impl OverviewPage {
             page.append(&group);
         }
 
+        // 2c. Audio modes (QC Ultra)
+        if let Some(group) = crate::app::modes::modes_group(model, sender) {
+            page.append(&group);
+        }
+
         let cap = model.capabilities();
 
         // 3. Control del Auricular (Headset controls)
