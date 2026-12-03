@@ -215,7 +215,7 @@ fn device_icon(speaker: bool) -> &'static str {
 
 /// Text of the header's device button.
 pub fn device_button_label(model: &AppModel) -> String {
-    match (&model.snapshot, &model.connection) {
+    match (model.shown_snapshot(), &model.connection) {
         (Some(s), _) => s.name.clone(),
         (None, ConnectionState::Connecting(_)) => t!("device-button-connecting"),
         _ => t!("device-button-none"),
@@ -451,7 +451,7 @@ impl HeroCard {
         // below it, the card would fill the whole window.
         card.set_vexpand(false);
 
-        let (battery, name, address_str) = match (&model.snapshot, &model.connection) {
+        let (battery, name, address_str) = match (model.shown_snapshot(), &model.connection) {
             (Some(s), _) => {
                 let mac = s.device_bd_addr.unwrap_or(s.address);
                 (s.battery as i32, s.name.clone(), format_address(mac))
@@ -1008,7 +1008,7 @@ impl OverviewPage {
                 anc_row.set_subtitle(&t!("anc-subtitle"));
                 anc_row.add_prefix(&Image::from_icon_name("audio-volume-muted-symbolic"));
 
-                let current_nc = match model.snapshot.as_ref().map(|s| s.status.level) {
+                let current_nc = match model.shown_snapshot().map(|s| s.status.level) {
                     Some(bose_connect::NoiseCancelling::High) => "high",
                     Some(bose_connect::NoiseCancelling::Low) => "low",
                     _ => "off",
@@ -1076,7 +1076,7 @@ impl OverviewPage {
         voice_group.set_title(&t!("group-voice"));
 
         let voice_on = matches!(
-            model.snapshot.as_ref(),
+            model.shown_snapshot(),
             Some(s) if s.status.language & bose_connect::VP_ENABLE_BIT != 0
         );
         let vp_row = adw::SwitchRow::new();
@@ -1104,7 +1104,7 @@ impl OverviewPage {
             .collect();
         // Only the low 5 bits are the language: the devices set
         // flag bits above them (a QC Ultra reported `e1` and `a6`).
-        let byte = model.snapshot.as_ref().map(|s| s.status.language);
+        let byte = model.shown_snapshot().map(|s| s.status.language);
         let current = byte.and_then(bose_connect::PromptLanguage::from_status_byte);
         let selected = match (byte, current) {
             (_, Some(lang)) => languages.iter().position(|l| *l == lang),
@@ -1152,7 +1152,7 @@ impl OverviewPage {
         let ao_model = StringList::new(&ao_choices);
         ao_row.set_model(Some(&ao_model));
 
-        let current_ao = match model.snapshot.as_ref().and_then(|s| s.status.minutes) {
+        let current_ao = match model.shown_snapshot().and_then(|s| s.status.minutes) {
             Some(0) => 0,
             Some(5) => 1,
             Some(20) => 2,

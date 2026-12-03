@@ -173,6 +173,11 @@ pub struct AppModel {
     /// A command the user gave is waiting for the device's answer:
     /// the controls stay disabled until it arrives.
     pub device_busy: bool,
+    /// The snapshot with the values the user picked, shown while
+    /// `device_busy`; see [`AppModel::shown_snapshot`].
+    pub asked: Option<DeviceSnapshot>,
+    /// The last command that failed, for the window to show once.
+    pub command_error: Option<String>,
     /// `mpris-proxy` is being started.
     pub avrcp_player_busy: bool,
     /// The window is opening the connection to a lost device again by
@@ -210,6 +215,8 @@ impl AppModel {
             party_error: None,
             modes_error: None,
             device_busy: false,
+            asked: None,
+            command_error: None,
             avrcp_player_busy: false,
             auto_reconnect: None,
             music: None,
@@ -262,6 +269,57 @@ impl AppModel {
         if self.log.len() > 200 {
             self.log.remove(0);
         }
+    }
+
+    /// Log a failed command the user gave, and keep it for the window
+    /// to show. `command` names it in the log, `what` on screen.
+    pub fn command_failed(&mut self, command: &str, what: &str, error: &anyhow::Error) {
+        self.log_error(format!("{command}: {error}"));
+        self.asked = None;
+        self.command_error = Some(crate::t!(
+            "command-failed",
+            what = what,
+            error = error.to_string()
+        ));
+    }
+
+    /// What the settings show: the values the user picked while the
+    /// device has not answered, else what the device reported.
+    pub fn shown_snapshot(&self) -> Option<&DeviceSnapshot> {
+        let reported = self.snapshot.as_ref()?;
+        Some(
+            self.asked
+                .as_ref()
+                .filter(|_| self.device_busy)
+                .unwrap_or(reported),
+        )
+    }
+
+    /// Keep the value behind `msg` on screen until the device answers.
+    pub fn ask(&mut self, msg: &AppMsg) {
+        let pending = self.asked.take().filter(|_| self.device_busy);
+        let Some(mut asked) = pending.or_else(|| self.snapshot.clone()) else {
+            return;
+        };
+        let status = &mut asked.status;
+        match msg {
+            AppMsg::SetNoiseCancelling(level) => status.level = *level,
+            AppMsg::SetAutoOff(minutes) => status.minutes = Some(*minutes as u16),
+            AppMsg::SetVoicePrompts(true) => status.language |= bose_connect::VP_ENABLE_BIT,
+            AppMsg::SetVoicePrompts(false) => status.language &= !bose_connect::VP_ENABLE_BIT,
+            AppMsg::SetLanguage { language, .. } => {
+                // The low 5 bits are the language; the rest are flags.
+                status.language = (status.language & !0x1f) | (*language as u8 & 0x1f);
+            }
+            AppMsg::SetName(name) => asked.name.clone_from(name),
+            AppMsg::SetAudioMode(slot) => {
+                if let Some(modes) = asked.audio_modes.as_mut() {
+                    modes.current = *slot;
+                }
+            }
+            _ => {}
+        }
+        self.asked = Some(asked);
     }
 
     /// The address the GUI is connected or connecting to.
