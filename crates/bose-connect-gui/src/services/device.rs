@@ -191,6 +191,12 @@ pub trait DeviceService: Send + Sync + 'static {
     /// The Bose devices paired with this computer.
     fn known_devices(&self) -> Result<Vec<PairedBose>>;
 
+    /// How BlueZ sees the audio link to the current device now;
+    /// `None` when it is not known.
+    fn audio_state(&self) -> Option<bose_connect::AudioState> {
+        None
+    }
+
     fn set_name(&self, name: &str) -> Result<DeviceSnapshot>;
     fn set_noise_cancelling(&self, level: NoiseCancelling) -> Result<DeviceSnapshot>;
     fn set_self_voice(&self, level: SelfVoice) -> Result<DeviceSnapshot>;
@@ -937,6 +943,11 @@ impl DeviceService for RealService {
     fn known_devices(&self) -> Result<Vec<PairedBose>> {
         crate::services::bluetooth::paired_bose_devices()
             .ok_or_else(|| anyhow!("BlueZ is not reachable over the system bus"))
+    }
+
+    fn audio_state(&self) -> Option<bose_connect::AudioState> {
+        let address = self.inner.lock().address.clone()?;
+        crate::services::bluetooth::audio_state(&address)
     }
 
     fn set_name(&self, name: &str) -> Result<DeviceSnapshot> {

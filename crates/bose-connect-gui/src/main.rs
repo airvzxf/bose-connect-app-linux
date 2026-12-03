@@ -607,7 +607,7 @@ fn activate(
     }
 
     // BlueZ device events. Connects to the system bus and
-    // subscribes to `InterfacesAdded` / `InterfacesRemoved`. The
+    // subscribes to its object and property changes. The
     // mpsc is polled on a slow (500 ms) glib timer so we can stay
     // on the main thread. If BlueZ is not running,
     // `BluetoothDiscovery::connect` returns a handle with
@@ -629,18 +629,20 @@ fn activate(
             )
         }
     };
-    // A device paired or removed meanwhile re-reads the list, at
-    // most once per poll.
-    let _bt_handle = bt_handle;
+    // A device paired, removed, connected or disconnected meanwhile,
+    // or audio that started or stopped, re-reads the list and the
+    // audio link, at most once per poll.
     let mut bt_rx = bt_rx;
     let tx_for_bt = tx.clone();
     glib::source::timeout_add_local(Duration::from_millis(500), move || {
         use bose_connect_gui::services::bluetooth::DiscoveryEvent;
+        // Dropping the handle ends its signal subscriptions.
+        let _subscribed = &bt_handle;
         let mut reload = false;
         while let Ok(ev) = bt_rx.try_recv() {
             reload |= match ev {
                 DiscoveryEvent::DeviceFound(d) => d.paired && d.is_bose,
-                DiscoveryEvent::DeviceRemoved(_) => true,
+                DiscoveryEvent::DeviceRemoved(_) | DiscoveryEvent::LinkChanged => true,
                 DiscoveryEvent::AdapterPowered(_) => false,
             };
         }
@@ -1232,7 +1234,11 @@ enum Outcome {
     ),
     Snapshot(anyhow::Result<Box<DeviceSnapshot>>),
     Unit(anyhow::Result<()>),
-    Devices(anyhow::Result<Vec<PairedBose>>),
+    /// The paired devices, and the audio link to the current one.
+    Devices {
+        devices: anyhow::Result<Vec<PairedBose>>,
+        audio: Option<bose_connect::AudioState>,
+    },
     /// A party-mode change, and the restart of this computer's audio
     /// stream that follows a successful one.
     Party {
@@ -1251,7 +1257,7 @@ impl Outcome {
             Outcome::Unit(r) => r.and_then(|()| anyhow::bail!("no snapshot returned")),
             Outcome::Party { result, .. } => result.map(|b| *b),
             Outcome::Music(_, r) => r.and_then(|_| anyhow::bail!("no snapshot returned")),
-            Outcome::Devices(_) | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
+            Outcome::Devices { .. } | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
                 anyhow::bail!("no device call was made")
             }
         }
@@ -1263,7 +1269,7 @@ impl Outcome {
             Outcome::Unit(r) => r,
             Outcome::Party { result, .. } => result.map(|_| ()),
             Outcome::Music(_, r) => r.map(|_| ()),
-            Outcome::Devices(_) | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
+            Outcome::Devices { .. } | Outcome::Text(_) | Outcome::Volume(_) | Outcome::None => {
                 anyhow::bail!("no device call was made")
             }
         }
@@ -1312,7 +1318,10 @@ fn call_service(service: &Arc<dyn DeviceService>, msg: &AppMsg, quiet_mode: bool
             service.disconnect();
             Outcome::None
         }
-        M::ReloadDevices => Outcome::Devices(service.known_devices()),
+        M::ReloadDevices => Outcome::Devices {
+            devices: service.known_devices(),
+            audio: service.audio_state(),
+        },
         M::Refresh => snap(service.refresh()),
         M::SetNoiseCancelling(level) => snap(service.set_noise_cancelling(*level)),
         M::SetAutoOff(min) => snap(service.set_auto_off(*min)),
@@ -1460,8 +1469,11 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             model.connection = ConnectionState::NotStarted;
         }
         M::ReloadDevices => {
-            if let Outcome::Devices(result) = outcome {
-                match result {
+            if let Outcome::Devices { devices, audio } = outcome {
+                if let (Some(snapshot), Some(audio)) = (model.snapshot.as_mut(), audio) {
+                    snapshot.audio = Some(audio);
+                }
+                match devices {
                     Ok(devices) => model.host_devices = Some(devices),
                     Err(e) => {
                         tracing::warn!(target: "bluez", "paired devices: {e}");

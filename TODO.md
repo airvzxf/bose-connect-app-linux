@@ -25,9 +25,6 @@ history; the captures behind each protocol item are in
 
 ## Priority 3: other features
 
-- [ ] GUI: follow BlueZ's `PropertiesChanged` so the "Audio on this
-      computer" row and the device menu update live instead of every
-      60 s (or when the menu opens).
 - [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
       connects to this computer, music usually does not play until
       the headphones are disconnected and connected again; sometimes
