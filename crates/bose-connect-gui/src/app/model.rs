@@ -168,6 +168,8 @@ pub struct AppModel {
     pub party_busy: bool,
     /// Why the last party-mode command failed, until the next one.
     pub party_error: Option<String>,
+    /// Why the last audio-mode command failed, until the next one.
+    pub modes_error: Option<String>,
     /// A command the user gave is waiting for the device's answer:
     /// the controls stay disabled until it arrives.
     pub device_busy: bool,
@@ -206,6 +208,7 @@ impl AppModel {
             in_flight: Vec::new(),
             party_busy: false,
             party_error: None,
+            modes_error: None,
             device_busy: false,
             avrcp_player_busy: false,
             auto_reconnect: None,
@@ -365,6 +368,15 @@ pub enum AppMsg {
     LeaveParty(bose_connect::BdAddr),
     /// Switch two joined speakers between party and stereo mode.
     SetPartyMode(bose_connect::PartyMode),
+    /// Audio modes (QC Ultra): switch to the one in this slot.
+    SetAudioMode(u8),
+    /// Change the mode in `slot`, or create it (`None`).
+    SaveAudioMode {
+        slot: Option<u8>,
+        mode: bose_connect::AudioModeSettings,
+    },
+    /// Delete the mode in this slot.
+    DeleteAudioMode(u8),
     /// Make PipeWire open Bluetooth audio links at 44.1 kHz.
     Use44100,
     /// Start BlueZ's `mpris-proxy` now and at every login, so the

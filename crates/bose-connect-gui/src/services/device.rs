@@ -19,9 +19,9 @@ use parking_lot::Mutex;
 
 use bose_connect::types::Device as DeviceInfo;
 use bose_connect::{
-    AutoOff as AutoOffWire, BdAddr, BoseDevice, BoseError, BoseResult, DeviceStatus,
-    DeviceStatusReport, NoiseCancelling, PairedDevice, PairedDevices, PartyMode, PromptLanguage,
-    SelfVoice,
+    AudioModeSettings, AudioModeSlot, AutoOff as AutoOffWire, BdAddr, BoseDevice, BoseError,
+    BoseResult, DeviceStatus, DeviceStatusReport, NoiseCancelling, PairedDevice, PairedDevices,
+    PartyMode, PromptLanguage, SelfVoice,
 };
 
 use crate::services::bluetooth::PairedBose;
@@ -39,6 +39,25 @@ pub struct Capability {
 
 /// Device id of the Bose SoundLink Color II.
 const SOUNDLINK_COLOR_II: u16 = 0x400d;
+
+/// The audio modes of a device with custom ones (QC Ultra).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioModes {
+    /// Slot of the mode in use.
+    pub current: u8,
+    /// Every slot, the free ones included.
+    pub slots: Vec<AudioModeSlot>,
+}
+
+impl AudioModes {
+    /// The first slot a new mode can use.
+    pub fn free_slot(&self) -> Option<u8> {
+        self.slots
+            .iter()
+            .find(|slot| slot.editable && slot.mode.is_none())
+            .map(|slot| slot.index)
+    }
+}
 
 /// Snapshot of the device's identity and current state.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +86,9 @@ pub struct DeviceSnapshot {
     /// Party mode; `None` on devices without it, or when the device
     /// did not answer.
     pub party_mode: Option<PartyMode>,
+    /// Audio modes; `None` on devices without custom ones, or when the
+    /// device did not answer.
+    pub audio_modes: Option<AudioModes>,
     /// Sample rate of the SBC audio link from this computer, when
     /// there is one.
     pub audio_rate: Option<u32>,
@@ -215,6 +237,14 @@ pub trait DeviceService: Send + Sync + 'static {
     fn leave_party(&self, peer: BdAddr) -> Result<DeviceSnapshot>;
     /// Switch two joined speakers between party and stereo mode.
     fn set_party_mode(&self, mode: PartyMode) -> Result<DeviceSnapshot>;
+    /// Switch to the audio mode in slot `index`.
+    fn set_audio_mode(&self, index: u8) -> Result<DeviceSnapshot>;
+    /// Change the audio mode in `slot`, or with `None` create it in the
+    /// first free slot.
+    fn save_audio_mode(&self, slot: Option<u8>, mode: &AudioModeSettings)
+        -> Result<DeviceSnapshot>;
+    /// Delete the audio mode in slot `index`; refused for the mode in use.
+    fn delete_audio_mode(&self, index: u8) -> Result<DeviceSnapshot>;
     /// Restart this computer's audio stream to the device, which a
     /// SoundLink Color II needs after every party-mode change. `false`
     /// when this computer is not sending it audio.
@@ -243,6 +273,8 @@ pub enum MockScenario {
     /// The simulated device is a SoundLink Color II, and a second
     /// one is paired and connected (party mode).
     Speaker,
+    /// The simulated device is a QC Ultra (audio modes).
+    QcUltra,
 }
 
 impl MockScenario {
@@ -253,6 +285,7 @@ impl MockScenario {
             "disconnected" => Some(Self::Disconnected),
             "no-devices" => Some(Self::NoDevices),
             "speaker" => Some(Self::Speaker),
+            "qc-ultra" => Some(Self::QcUltra),
             _ => None,
         }
     }
@@ -316,6 +349,8 @@ impl MockService {
             device_bd_addr: state.device_bd_addr,
             audio: None,
             party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
+            audio_modes: bose_connect::has_custom_audio_modes(state.device_id)
+                .then(|| state.audio_modes.clone()),
             audio_rate: None,
             avrcp_player: None,
         }
@@ -343,7 +378,7 @@ impl DeviceService for MockService {
     fn known_devices(&self) -> Result<Vec<PairedBose>> {
         let connected = matches!(
             self.scenario,
-            MockScenario::Connected | MockScenario::Speaker
+            MockScenario::Connected | MockScenario::Speaker | MockScenario::QcUltra
         );
         let peer_on = self.scenario == MockScenario::Speaker;
         Ok(match self.scenario {
@@ -499,10 +534,56 @@ impl DeviceService for MockService {
         Ok(Self::snapshot_from(&state))
     }
 
+    fn set_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
+        let mut state = self.handle.write();
+        let used = |slot: &AudioModeSlot| slot.index == index && slot.mode.is_some();
+        if !state.audio_modes.slots.iter().any(used) {
+            bail!("audio mode slot {index} is free");
+        }
+        state.audio_modes.current = index;
+        Ok(Self::snapshot_from(&state))
+    }
+
+    fn save_audio_mode(
+        &self,
+        slot: Option<u8>,
+        mode: &AudioModeSettings,
+    ) -> Result<DeviceSnapshot> {
+        let mut state = self.handle.write();
+        let modes = &mut state.audio_modes;
+        let index = slot
+            .or_else(|| modes.free_slot())
+            .ok_or_else(|| anyhow!(NO_FREE_SLOT))?;
+        editable_slot(modes, index)?.mode = Some(mode.clone());
+        Ok(Self::snapshot_from(&state))
+    }
+
+    fn delete_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
+        let mut state = self.handle.write();
+        let modes = &mut state.audio_modes;
+        if modes.current == index {
+            bail!(MODE_IN_USE);
+        }
+        editable_slot(modes, index)?.mode = None;
+        Ok(Self::snapshot_from(&state))
+    }
+
     fn restart_audio_stream(&self) -> Result<bool> {
         Ok(false)
     }
 }
+
+/// The slot of a simulated user's mode, or a free one.
+fn editable_slot(modes: &mut AudioModes, index: u8) -> Result<&mut AudioModeSlot> {
+    modes
+        .slots
+        .iter_mut()
+        .find(|slot| slot.index == index && slot.editable)
+        .ok_or_else(|| anyhow!("audio mode slot {index} holds a built-in mode"))
+}
+
+const NO_FREE_SLOT: &str = "every audio mode slot is in use";
+const MODE_IN_USE: &str = "the audio mode is in use; switch to another one first";
 
 // ---------------------------------------------------------------------------
 // Real RFCOMM
@@ -633,6 +714,11 @@ impl RealService {
             } else {
                 None
             };
+            let audio_modes = if bose_connect::has_custom_audio_modes(device_id) {
+                optional(read_audio_modes(dev))?
+            } else {
+                None
+            };
             let local_source = local.is_some() && active_device == local;
             local_source_max = volume.filter(|_| local_source).map(|v| v.max);
             // Only the SoundLink Color II was seen to need it: a QC
@@ -657,6 +743,7 @@ impl RealService {
                 device_bd_addr,
                 audio,
                 party_mode,
+                audio_modes,
                 audio_rate,
                 avrcp_player,
             })
@@ -750,6 +837,15 @@ fn device_info_with_retry(dev: &mut BoseDevice, addr: BdAddr) -> BoseResult<Pair
             Err(e) => return Err(e),
         }
     }
+}
+
+fn read_audio_modes(dev: &mut BoseDevice) -> BoseResult<AudioModes> {
+    Ok(AudioModes {
+        current: dev.audio_mode()?,
+        slots: (0..bose_connect::MAX_AUDIO_MODES)
+            .map(|index| dev.audio_mode_slot(index))
+            .collect::<BoseResult<_>>()?,
+    })
 }
 
 fn capability_for(device_id: u16) -> Capability {
@@ -935,6 +1031,38 @@ impl DeviceService for RealService {
                 }
             }
             dev.send_media_key(key)
+        })
+    }
+
+    fn set_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
+        self.set_and_read(|dev| dev.set_audio_mode(index))
+    }
+
+    fn save_audio_mode(
+        &self,
+        slot: Option<u8>,
+        mode: &AudioModeSettings,
+    ) -> Result<DeviceSnapshot> {
+        self.set_and_read(|dev| {
+            // Look for the free slot now: the phone's app may have used
+            // the one in the last snapshot.
+            let index = match slot {
+                Some(index) => index,
+                None => read_audio_modes(dev)?
+                    .free_slot()
+                    .ok_or_else(|| BoseError::InvalidArgument(NO_FREE_SLOT.into()))?,
+            };
+            dev.write_audio_mode(index, mode)
+        })
+    }
+
+    fn delete_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
+        self.set_and_read(|dev| {
+            // The headphones' own button may have switched to it.
+            if dev.audio_mode()? == index {
+                return Err(BoseError::InvalidArgument(MODE_IN_USE.into()));
+            }
+            dev.reset_audio_mode(index)
         })
     }
 

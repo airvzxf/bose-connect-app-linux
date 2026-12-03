@@ -29,8 +29,6 @@ history; the captures behind each protocol item are in
       putting the widget back, and keep the value the user picked on
       screen while "Waiting for the device…" is shown (it shows the
       old value until the answer arrives).
-- [ ] GUI: create, change and delete custom audio modes (QC Ultra);
-      the CLI has `--save-mode` and `--delete-mode`.
 - [ ] GUI: follow BlueZ's `PropertiesChanged` so the "Audio on this
       computer" row and the device menu update live instead of every
       60 s (or when the menu opens).
