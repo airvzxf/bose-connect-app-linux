@@ -815,6 +815,42 @@ fn media_row(
     row
 }
 
+/// The volume row on screen, so a volume the device reports by itself
+/// moves the slider without rebuilding the page.
+struct VolumeRow {
+    scale: glib::WeakRef<gtk::Scale>,
+    max: u8,
+    /// The pointer holds the slider.
+    pressed: Rc<Cell<bool>>,
+    /// The slider is being moved by [`show_volume`], not by the user.
+    from_device: Rc<Cell<bool>>,
+}
+
+thread_local! {
+    static VOLUME_ROW: std::cell::RefCell<Option<VolumeRow>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Show a volume the device reported by itself. `false` when the page
+/// has no slider on this scale, so it has to be rebuilt. A slider the
+/// user is dragging stays where it is.
+pub fn show_volume(volume: bose_connect::Volume) -> bool {
+    VOLUME_ROW.with_borrow(|row| {
+        let Some(row) = row.as_ref().filter(|r| r.max == volume.max.max(1)) else {
+            return false;
+        };
+        let Some(scale) = row.scale.upgrade() else {
+            return false;
+        };
+        if !row.pressed.get() {
+            row.from_device.set(true);
+            scale.set_value(f64::from(volume.level.min(row.max)));
+            row.from_device.set(false);
+        }
+        true
+    })
+}
+
 impl OverviewPage {
     pub fn render(model: &AppModel, sender: &flume::Sender<AppMsg>) -> gtk::Widget {
         let page = GtkBox::new(Orientation::Vertical, 20);
@@ -884,11 +920,18 @@ impl OverviewPage {
                 let vol_img_clone = vol_img.clone();
                 let vol_lbl_clone = vol_lbl.clone();
                 let pressed_on_change = pressed.clone();
+                let from_device = Rc::new(Cell::new(false));
+                VOLUME_ROW.set(Some(VolumeRow {
+                    scale: scale.downgrade(),
+                    max,
+                    pressed: pressed.clone(),
+                    from_device: from_device.clone(),
+                }));
                 scale.connect_value_changed(move |s| {
                     let v = level_of(s);
                     vol_lbl_clone.set_text(&volume_label(v, max));
                     vol_img_clone.set_icon_name(Some(volume_icon(v, max)));
-                    if !pressed_on_change.get() {
+                    if !pressed_on_change.get() && !from_device.get() {
                         s_vol.send_app(AppMsg::SetVolume(v));
                     }
                 });

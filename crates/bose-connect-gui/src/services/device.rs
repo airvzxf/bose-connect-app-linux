@@ -178,6 +178,12 @@ pub trait DeviceService: Send + Sync + 'static {
     /// the top of the device's scale, without reading the whole
     /// snapshot again: the slider sends one per keyboard step.
     fn set_volume(&self, level: u8) -> Result<bose_connect::Volume>;
+    /// The newest volume the device sent by itself (its own buttons,
+    /// or the source's) since the last request, if any. Returns at once
+    /// when another call is using the connection.
+    fn take_volume_change(&self) -> Option<bose_connect::Volume> {
+        None
+    }
     fn send_media_key(&self, key: bose_connect::MediaKey) -> Result<()>;
 
     /// What plays now; `None` when the device cannot tell.
@@ -532,6 +538,9 @@ struct RealInner {
     /// active source, from the last snapshot: the slider then sets
     /// the volume of this computer's audio link instead.
     local_source_max: Option<u8>,
+    /// The device sent a volume at the last look: its volume may still
+    /// be changing.
+    volume_settling: bool,
 }
 
 impl Default for RealService {
@@ -558,7 +567,9 @@ impl RealService {
                 .address
                 .clone()
                 .ok_or_else(|| anyhow!("no device address; connect first"))?;
-            inner.device = Some(BoseDevice::open(&address)?);
+            let mut device = BoseDevice::open(&address)?;
+            subscribe_to_volume(&mut device);
+            inner.device = Some(device);
         }
         let device = inner.device.as_mut().expect("opened above");
         let result = f(device);
@@ -708,6 +719,24 @@ fn optional<T>(result: BoseResult<T>) -> BoseResult<Option<T>> {
     }
 }
 
+/// Ask for the volume changes of devices that do not send them by
+/// themselves (see [`DeviceService::take_volume_change`]).
+fn subscribe_to_volume(device: &mut BoseDevice) {
+    let wanted = matches!(device.device_id(), Ok((QC_ULTRA | NC_700, _)));
+    if wanted {
+        let result = device.enable_notifications(&[MEDIA_BLOCK]);
+        tracing::debug!(target: "device", "subscribe to the volume: {result:?}");
+    }
+}
+
+/// Devices seen to send their volume changes after a subscription: the QC
+/// Ultra (firmware 1.6.7) sends none without it.
+const QC_ULTRA: u16 = 0x4066;
+const NC_700: u16 = 0x4024;
+
+/// The function block of the volume and the media controls.
+const MEDIA_BLOCK: u8 = 5;
+
 fn device_info_with_retry(dev: &mut BoseDevice, addr: BdAddr) -> BoseResult<PairedDevice> {
     let mut attempt = 1;
     loop {
@@ -844,6 +873,32 @@ impl DeviceService for RealService {
         }
         let max = self.with_device(|dev| dev.set_volume(level))?;
         Ok(bose_connect::Volume { level, max })
+    }
+
+    fn take_volume_change(&self) -> Option<bose_connect::Volume> {
+        let mut inner = self.inner.try_lock()?;
+        let settling = std::mem::take(&mut inner.volume_settling);
+        let device = inner.device.as_mut()?;
+        // A broken connection is left for the next command to report.
+        let changed = device
+            .take_volume_change()
+            .inspect_err(|e| tracing::trace!(target: "device", "waiting packets: {e}"))
+            .ok()?;
+        let volume = match changed {
+            Some(volume) => {
+                inner.volume_settling = true;
+                volume
+            }
+            // The changes stopped. A SoundLink Color II does not always
+            // send the last step of a held button: read where it ended.
+            None if settling => device
+                .volume()
+                .inspect_err(|e| tracing::debug!(target: "device", "settled volume: {e}"))
+                .ok()?,
+            None => return None,
+        };
+        tracing::debug!(target: "device", "volume changed on the device: {volume:?} (settled: {})", changed.is_none());
+        Some(volume)
     }
 
     fn now_playing(&self) -> Result<Option<NowPlaying>> {

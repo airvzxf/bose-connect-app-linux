@@ -44,6 +44,10 @@ pub trait BoseIo: Read + Write + private::Sealed {
     /// request that has not been sent yet.
     fn bose_discard_pending(&mut self) -> BoseResult<()>;
 
+    /// Read one byte if one is already waiting, without blocking.
+    /// `None` when nothing is waiting or the connection is closed.
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>>;
+
     /// Send one request: drop whatever is still waiting from earlier
     /// traffic ([`BoseIo::bose_discard_pending`]), then write `packet`.
     /// Every protocol request goes through here, so its reply is the
@@ -63,6 +67,23 @@ pub trait BoseIo: Read + Write + private::Sealed {
             return Err(BoseError::AckMismatch);
         }
         Ok(())
+    }
+}
+
+/// The byte of a one-byte read that does not block: `None` when nothing
+/// was waiting or the connection is closed.
+fn pending_byte(read: std::io::Result<usize>, byte: u8) -> BoseResult<Option<u8>> {
+    match read {
+        Ok(n) => Ok((n > 0).then_some(byte)),
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -109,6 +130,12 @@ impl BoseIo for crate::connection::Connection {
             }
         }
         Ok(())
+    }
+
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>> {
+        let mut byte = [0u8; 1];
+        let read = self.recv_nonblocking(&mut byte);
+        pending_byte(read, byte[0])
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {
@@ -172,6 +199,14 @@ impl BoseIo for std::os::unix::net::UnixStream {
             }
         }
         Ok(())
+    }
+
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>> {
+        let mut byte = [0u8; 1];
+        self.set_nonblocking(true)?;
+        let read = Read::read(self, &mut byte);
+        self.set_nonblocking(false)?;
+        pending_byte(read, byte[0])
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {

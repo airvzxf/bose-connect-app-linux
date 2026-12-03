@@ -22,6 +22,8 @@ use bose_connect_gui::transport;
 
 /// How often the GUI re-reads a real device.
 const REAL_REFRESH_MS: u64 = 60_000;
+/// How often to look for a volume the device sent by itself.
+const VOLUME_POLL: Duration = Duration::from_millis(300);
 /// How often the device page re-reads what plays.
 const MUSIC_REFRESH: Duration = Duration::from_secs(10);
 /// Wait after a playback key before reading the music again: the
@@ -431,6 +433,51 @@ fn activate(
             let _ = device_tx.send(msg);
         }
     });
+
+    // Follow the volume the device reports by itself (its own buttons,
+    // or the phone's) between two reads of the whole device.
+    if real_device {
+        let volume_model = model_for_pump.clone();
+        let volume_render = render_state.clone();
+        let volume_service = service_clone.clone();
+        let newer_volume = pending_volume.clone();
+        glib::MainContext::default().spawn_local(async move {
+            loop {
+                glib::timeout_future(VOLUME_POLL).await;
+                if volume_model.borrow().connection != ConnectionState::Connected {
+                    continue;
+                }
+                let service = volume_service.clone();
+                let Ok(Some(volume)) =
+                    gtk::gio::spawn_blocking(move || service.take_volume_change()).await
+                else {
+                    continue;
+                };
+                // The slider asked for a newer level that the device
+                // has not been sent yet.
+                if newer_volume.get().is_some() {
+                    continue;
+                }
+                let shown = {
+                    let mut model = volume_model.borrow_mut();
+                    let Some(snapshot) = model.snapshot.as_mut() else {
+                        continue;
+                    };
+                    let volume = on_known_scale(snapshot.volume, volume);
+                    if snapshot.volume.replace(volume) == Some(volume) {
+                        continue;
+                    }
+                    (model.current_page == Page::Overview).then_some(volume)
+                };
+                let Some(volume) = shown else { continue };
+                if !bose_connect_gui::app::widgets::show_volume(volume) {
+                    if let Some(handle) = volume_render.borrow().as_ref() {
+                        handle.rebuild();
+                    }
+                }
+            }
+        });
+    }
 
     // Device queue — one message at a time, so device calls never
     // interleave on the single connection.
@@ -1026,6 +1073,20 @@ fn before_call(model: &mut AppModel, msg: &AppMsg) -> bool {
     }
 }
 
+/// A volume the device sent by itself, on the scale read before: a QC
+/// Ultra (firmware 1.6.7) sends 32 as the top of its scale there and 31
+/// when asked.
+fn on_known_scale(
+    known: Option<bose_connect::Volume>,
+    sent: bose_connect::Volume,
+) -> bose_connect::Volume {
+    let max = known.map_or(sent.max, |v| v.max);
+    bose_connect::Volume {
+        level: sent.level.min(max),
+        max,
+    }
+}
+
 /// Messages that only change the window; they skip the device queue.
 fn window_only(msg: &AppMsg) -> bool {
     matches!(msg, AppMsg::NavigateTo(_) | AppMsg::Acknowledge)
@@ -1429,12 +1490,9 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             Outcome::Volume(Ok(volume)) => {
                 model.log_success(format!("volume set to {level} / {}", volume.max));
                 // The level shown is the newest one the slider asked for
-                // (a newer one may be waiting); take only the scale.
+                // (a newer one may be waiting), on the scale already known.
                 if let Some(snap) = model.snapshot.as_mut() {
-                    match snap.volume.as_mut() {
-                        Some(shown) => shown.max = volume.max,
-                        None => snap.volume = Some(volume),
-                    }
+                    snap.volume.get_or_insert(volume);
                 }
                 model.connection = ConnectionState::Connected;
             }
@@ -1829,6 +1887,20 @@ mod tests {
             Outcome::Snapshot(Err(anyhow::anyhow!("Host is down"))),
         );
         assert!(matches!(m.connection, ConnectionState::Error(_)));
+    }
+
+    #[test]
+    fn a_volume_sent_by_the_device_keeps_the_known_scale() {
+        let volume = |level, max| bose_connect::Volume { level, max };
+        assert_eq!(
+            on_known_scale(Some(volume(16, 31)), volume(12, 32)),
+            volume(12, 31)
+        );
+        assert_eq!(
+            on_known_scale(Some(volume(16, 31)), volume(32, 32)),
+            volume(31, 31)
+        );
+        assert_eq!(on_known_scale(None, volume(5, 100)), volume(5, 100));
     }
 
     #[test]

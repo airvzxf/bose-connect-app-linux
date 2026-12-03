@@ -580,6 +580,29 @@ pub fn get_volume<I: BoseIo>(io: &mut I) -> BoseResult<Volume> {
     Ok(Volume { level, max })
 }
 
+/// Read the packets that are already waiting, without sending anything,
+/// and return the newest volume among them; `None` if there is none.
+///
+/// A SoundLink Color II (firmware 4.0.1) sends `05 05 03 02 <max> <level>`
+/// by itself while its volume changes. Every other waiting packet is
+/// dropped, as the next request would do.
+pub fn take_volume_change<I: BoseIo>(io: &mut I) -> BoseResult<Option<Volume>> {
+    let mut newest = None;
+    for _ in 0..MAX_UNSOLICITED_PACKETS {
+        let Some(first) = io.bose_read_pending_byte()? else {
+            break;
+        };
+        let (header, payload) = read_packet_from(io, first)?;
+        if header[..3] != [GET_VOLUME_SEND[0], GET_VOLUME_SEND[1], OP_STATUS] {
+            continue;
+        }
+        if let [max, level] = payload[..] {
+            newest = Some(Volume { level, max });
+        }
+    }
+    Ok(newest)
+}
+
 /// No C counterpart (see the packet-constant comment above). Sends a media transport key
 /// (pause/play toggle, next, previous) to the A2DP source currently
 /// feeding the speaker.
@@ -2421,6 +2444,32 @@ mod tests {
                 matches!(result, Err(BoseError::ShortRead { .. })),
                 "got {result:?}"
             );
+        }
+
+        #[test]
+        fn take_volume_change_returns_the_newest_level_without_waiting() {
+            let (mut client, mut server) = UnixStream::pair().unwrap();
+            let start = Instant::now();
+            assert_eq!(take_volume_change(&mut client).unwrap(), None);
+            assert!(start.elapsed() < Duration::from_millis(100));
+
+            // Two steps of a held button, with a play state between
+            // them and an ERROR packet last.
+            server
+                .write_all(&[
+                    0x05, 0x05, 0x03, 0x02, 0x64, 0x14, 0x05, 0x04, 0x03, 0x03, 0x01, 0x00, 0x34,
+                    0x05, 0x05, 0x03, 0x02, 0x64, 0x15, 0x05, 0x05, 0x04, 0x01, 0x07,
+                ])
+                .unwrap();
+            let volume = take_volume_change(&mut client).unwrap();
+            assert_eq!(
+                volume,
+                Some(Volume {
+                    level: 0x15,
+                    max: 0x64
+                })
+            );
+            assert_eq!(take_volume_change(&mut client).unwrap(), None);
         }
 
         /// Sanity-check: all four new command functions must return
