@@ -288,10 +288,12 @@ pub fn fill_device_menu(
         let s = sender.clone();
         let p = popover.clone();
         let target_addr = dev.address.clone();
-        btn.connect_clicked(move |_| {
+        let target_name = dev.name.clone();
+        let away = crate::app::party::joined_away(model, &dev.address, dev.connected);
+        btn.connect_clicked(move |b| {
             p.popdown();
             if !in_use {
-                s.send_app(AppMsg::Connect(target_addr.clone()));
+                crate::app::party::use_device(b, &s, &target_addr, &target_name, away);
             }
         });
         menu.append(&btn);
@@ -1459,7 +1461,11 @@ fn paired_device_rows(
             b.set_sensitive(!connecting);
             let s = sender.clone();
             let address = dev.address.clone();
-            b.connect_clicked(move |_| s.send_app(AppMsg::Connect(address.clone())));
+            let name = dev.name.clone();
+            let away = crate::app::party::joined_away(model, &dev.address, dev.connected);
+            b.connect_clicked(move |b| {
+                crate::app::party::use_device(b, &s, &address, &name, away);
+            });
             b
         };
         btn.set_valign(gtk::Align::Center);

@@ -154,6 +154,55 @@ pub fn joined_peer(model: &AppModel) -> Option<BdAddr> {
     })
 }
 
+/// True when `address` is the speaker joined in party mode from here
+/// and this computer has no link to it: it is then likely still in
+/// the party, and opening a control connection to it breaks the party.
+pub fn joined_away(model: &AppModel, address: &str, connected: bool) -> bool {
+    !connected
+        && model
+            .persisted
+            .party_peer
+            .as_deref()
+            .is_some_and(|p| p.eq_ignore_ascii_case(address))
+}
+
+/// Control the device at `address` from here. When `joined_away`
+/// holds for it, ask first: the user confirms or cancels.
+pub fn use_device(
+    parent: &impl IsA<gtk::Widget>,
+    sender: &flume::Sender<AppMsg>,
+    address: &str,
+    name: &str,
+    joined_away: bool,
+) {
+    if !joined_away {
+        sender.send_app(AppMsg::Connect(address.to_owned()));
+        return;
+    }
+    let root = parent.root().and_then(|r| r.downcast::<gtk::Window>().ok());
+    let dialog = adw::AlertDialog::new(
+        Some(&t!("party-peer-use-title")),
+        Some(&t!("party-peer-use-body", name = name)),
+    );
+    dialog.add_response("cancel", &t!("dialog-cancel"));
+    dialog.add_response("use", &t!("party-peer-use-confirm"));
+    dialog.set_response_appearance("use", adw::ResponseAppearance::Destructive);
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    let s = sender.clone();
+    let address = address.to_owned();
+    dialog.choose(
+        root.as_ref(),
+        None::<&gtk::gio::Cancellable>,
+        move |choice| {
+            if choice == "use" {
+                tracing::info!(target: "party", "using {address}, joined in party mode, as asked");
+                s.send_app(AppMsg::Connect(address.clone()));
+            }
+        },
+    );
+}
+
 /// The "Party mode" group; `None` for devices without party mode.
 pub fn party_group(model: &AppModel, sender: &flume::Sender<AppMsg>) -> Option<gtk::Widget> {
     let snapshot = model.snapshot.as_ref()?;
@@ -250,6 +299,18 @@ pub fn party_group(model: &AppModel, sender: &flume::Sender<AppMsg>) -> Option<g
         mode_row.add_suffix(&spinner);
     }
     group.add(&mode_row);
+
+    if matches!(
+        snapshot.party_mode,
+        Some(PartyMode::Party | PartyMode::Stereo)
+    ) {
+        let row = adw::ActionRow::new();
+        row.set_title(&t!("party-volume-title"));
+        row.set_subtitle(&t!("party-volume-body"));
+        row.set_subtitle_lines(0);
+        row.add_prefix(&Image::from_icon_name("audio-volume-medium-symbolic"));
+        group.add(&row);
+    }
 
     if let Some(error) = &model.party_error {
         let row = adw::ActionRow::new();
@@ -585,6 +646,21 @@ mod tests {
         // Never this speaker itself.
         model.persisted.party_peer = Some(demo::DEVICE.into());
         assert_eq!(joined_peer(&model), None);
+    }
+
+    #[test]
+    fn only_the_joined_speaker_without_a_link_asks_first() {
+        let mut model = speaker_model();
+        let peer = "02:00:00:00:00:06";
+        // Nothing joined from here: no question.
+        assert!(!joined_away(&model, peer, false));
+        model.persisted.party_peer = Some(peer.into());
+        assert!(joined_away(&model, peer, false));
+        assert!(joined_away(&model, &peer.to_lowercase(), false));
+        // With a link to this computer it has left the party.
+        assert!(!joined_away(&model, peer, true));
+        // Other devices never ask.
+        assert!(!joined_away(&model, demo::DEVICE, false));
     }
 
     #[test]
