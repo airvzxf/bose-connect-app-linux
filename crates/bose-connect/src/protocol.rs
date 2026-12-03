@@ -589,10 +589,10 @@ pub fn get_volume<I: BoseIo>(io: &mut I) -> BoseResult<Volume> {
 pub fn take_volume_change<I: BoseIo>(io: &mut I) -> BoseResult<Option<Volume>> {
     let mut newest = None;
     for _ in 0..MAX_UNSOLICITED_PACKETS {
-        if !io.bose_has_pending()? {
+        let Some(first) = io.bose_read_pending_byte()? else {
             break;
-        }
-        let (header, payload) = read_packet(io)?;
+        };
+        let (header, payload) = read_packet_from(io, first)?;
         if header[..3] != [GET_VOLUME_SEND[0], GET_VOLUME_SEND[1], OP_STATUS] {
             continue;
         }

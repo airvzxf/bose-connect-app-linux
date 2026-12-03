@@ -12,7 +12,6 @@
 //! and `tests/protocol_roundtrip.rs` for the integration tests.
 
 use std::io::{Read, Write};
-use std::os::fd::{AsRawFd, RawFd};
 
 use crate::error::{BoseError, BoseResult};
 
@@ -45,10 +44,9 @@ pub trait BoseIo: Read + Write + private::Sealed {
     /// request that has not been sent yet.
     fn bose_discard_pending(&mut self) -> BoseResult<()>;
 
-    /// True when at least one byte is waiting to be read. Never blocks
-    /// and leaves the byte in place. A closed connection has nothing
-    /// waiting.
-    fn bose_has_pending(&mut self) -> BoseResult<bool>;
+    /// Read one byte if one is already waiting, without blocking.
+    /// `None` when nothing is waiting or the connection is closed.
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>>;
 
     /// Send one request: drop whatever is still waiting from earlier
     /// traffic ([`BoseIo::bose_discard_pending`]), then write `packet`.
@@ -72,27 +70,20 @@ pub trait BoseIo: Read + Write + private::Sealed {
     }
 }
 
-/// `recv(MSG_PEEK | MSG_DONTWAIT)` of one byte.
-fn has_pending(fd: RawFd) -> std::io::Result<bool> {
-    let mut byte = 0u8;
-    loop {
-        let n = unsafe {
-            libc::recv(
-                fd,
-                (&mut byte as *mut u8).cast(),
-                1,
-                libc::MSG_PEEK | libc::MSG_DONTWAIT,
-            )
-        };
-        if n >= 0 {
-            return Ok(n > 0);
+/// The byte of a one-byte read that does not block: `None` when nothing
+/// was waiting or the connection is closed.
+fn pending_byte(read: std::io::Result<usize>, byte: u8) -> BoseResult<Option<u8>> {
+    match read {
+        Ok(n) => Ok((n > 0).then_some(byte)),
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+            ) =>
+        {
+            Ok(None)
         }
-        let e = std::io::Error::last_os_error();
-        match e.kind() {
-            std::io::ErrorKind::Interrupted => continue,
-            std::io::ErrorKind::WouldBlock => return Ok(false),
-            _ => return Err(e),
-        }
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -141,8 +132,10 @@ impl BoseIo for crate::connection::Connection {
         Ok(())
     }
 
-    fn bose_has_pending(&mut self) -> BoseResult<bool> {
-        Ok(has_pending(self.raw_fd())?)
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>> {
+        let mut byte = [0u8; 1];
+        let read = self.recv_nonblocking(&mut byte);
+        pending_byte(read, byte[0])
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {
@@ -208,8 +201,12 @@ impl BoseIo for std::os::unix::net::UnixStream {
         Ok(())
     }
 
-    fn bose_has_pending(&mut self) -> BoseResult<bool> {
-        Ok(has_pending(self.as_raw_fd())?)
+    fn bose_read_pending_byte(&mut self) -> BoseResult<Option<u8>> {
+        let mut byte = [0u8; 1];
+        self.set_nonblocking(true)?;
+        let read = Read::read(self, &mut byte);
+        self.set_nonblocking(false)?;
+        pending_byte(read, byte[0])
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {
