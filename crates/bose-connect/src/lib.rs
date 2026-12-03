@@ -82,8 +82,8 @@ pub use crate::protocol::{
     set_motion_auto_off, set_name, set_noise_cancelling, set_noise_cancelling_favorites,
     set_noise_cancelling_level, set_pairing, set_party_mode, set_prompt_language,
     set_remember_audio_mode, set_remember_noise_cancelling, set_self_voice, set_shortcut,
-    set_shortcut_event, set_voice_prompts, set_volume, shortcut_event, DeviceStatusReport,
-    PairedDevice, PairedDevices,
+    set_shortcut_event, set_voice_prompts, set_volume, shortcut_event, take_volume_change,
+    DeviceStatusReport, PairedDevice, PairedDevices,
 };
 pub use crate::types::{
     AutoOff, BdAddr, Device as DeviceInfo, DeviceStatus, DevicesConnected, EqBand, EqualizerBand,
@@ -238,6 +238,12 @@ impl BoseDevice {
     /// Wait up to a second for one packet the device sends on its own.
     pub fn read_notification(&mut self) -> BoseResult<Option<Notification>> {
         read_notification(&mut self.conn)
+    }
+
+    /// The newest volume the device sent by itself since the last
+    /// request, see [`take_volume_change`]. Does not wait.
+    pub fn take_volume_change(&mut self) -> BoseResult<Option<Volume>> {
+        take_volume_change(&mut self.conn)
     }
 
     /// Toggle pairing discoverability.

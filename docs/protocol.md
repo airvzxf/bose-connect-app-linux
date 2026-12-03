@@ -896,6 +896,18 @@ keeps its own. Verified on 2026-12-01 with this computer as the source:
   `< 05 05 03 02 64 3c` (60 of 100). A SoundLink Color II without a
   source answers `< 05 05 04 01 07`.
 
+`take_volume_change()` reads the changes the device sends by itself.
+Verified on 2026-12-02 with a phone as the source:
+
+* SoundLink Color II, firmware 4.0.1: sends `05 05 03 02 64 <level>`
+  while its buttons change the volume, without a subscription. The last
+  step of a held button can be missing: the last one sent was 17, and a
+  GET then returned 16.
+* QC Ultra, firmware 1.6.7: sends nothing by itself. After the
+  subscription `> 09 02 02 02 01 20` (block 5, below) it sends
+  `< 05 05 03 02 20 0c` (level 12) when the volume strip is used. The top
+  of the scale is 32 there, and 31 in the reply to a GET.
+
 SoundLink Color II capture:
 
 ```text

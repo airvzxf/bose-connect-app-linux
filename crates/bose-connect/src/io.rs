@@ -12,6 +12,7 @@
 //! and `tests/protocol_roundtrip.rs` for the integration tests.
 
 use std::io::{Read, Write};
+use std::os::fd::{AsRawFd, RawFd};
 
 use crate::error::{BoseError, BoseResult};
 
@@ -44,6 +45,11 @@ pub trait BoseIo: Read + Write + private::Sealed {
     /// request that has not been sent yet.
     fn bose_discard_pending(&mut self) -> BoseResult<()>;
 
+    /// True when at least one byte is waiting to be read. Never blocks
+    /// and leaves the byte in place. A closed connection has nothing
+    /// waiting.
+    fn bose_has_pending(&mut self) -> BoseResult<bool>;
+
     /// Send one request: drop whatever is still waiting from earlier
     /// traffic ([`BoseIo::bose_discard_pending`]), then write `packet`.
     /// Every protocol request goes through here, so its reply is the
@@ -63,6 +69,30 @@ pub trait BoseIo: Read + Write + private::Sealed {
             return Err(BoseError::AckMismatch);
         }
         Ok(())
+    }
+}
+
+/// `recv(MSG_PEEK | MSG_DONTWAIT)` of one byte.
+fn has_pending(fd: RawFd) -> std::io::Result<bool> {
+    let mut byte = 0u8;
+    loop {
+        let n = unsafe {
+            libc::recv(
+                fd,
+                (&mut byte as *mut u8).cast(),
+                1,
+                libc::MSG_PEEK | libc::MSG_DONTWAIT,
+            )
+        };
+        if n >= 0 {
+            return Ok(n > 0);
+        }
+        let e = std::io::Error::last_os_error();
+        match e.kind() {
+            std::io::ErrorKind::Interrupted => continue,
+            std::io::ErrorKind::WouldBlock => return Ok(false),
+            _ => return Err(e),
+        }
     }
 }
 
@@ -109,6 +139,10 @@ impl BoseIo for crate::connection::Connection {
             }
         }
         Ok(())
+    }
+
+    fn bose_has_pending(&mut self) -> BoseResult<bool> {
+        Ok(has_pending(self.raw_fd())?)
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {
@@ -172,6 +206,10 @@ impl BoseIo for std::os::unix::net::UnixStream {
             }
         }
         Ok(())
+    }
+
+    fn bose_has_pending(&mut self) -> BoseResult<bool> {
+        Ok(has_pending(self.as_raw_fd())?)
     }
 
     fn bose_discard_pending(&mut self) -> BoseResult<()> {

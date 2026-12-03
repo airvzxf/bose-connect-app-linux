@@ -229,6 +229,10 @@ impl Connection {
 }
 
 impl Connection {
+    pub(crate) fn raw_fd(&self) -> RawFd {
+        self.fd.as_raw_fd()
+    }
+
     /// One `recv(MSG_DONTWAIT)`: like [`Read::read`], but returns
     /// `WouldBlock` at once instead of waiting for the receive timeout
     /// when nothing is waiting.
