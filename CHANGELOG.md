@@ -6,14 +6,36 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+## [0.9.0][] - 2026-12-02
+
+### Added
+
+* `--get-volume` prints the volume of the active source and the top of
+  the device's scale. In the library: `BoseDevice::volume()`,
+  `take_volume_change()` and the `Volume` type.
+* GUI: the volume slider shows the real volume on the device's own
+  scale and follows the changes made with the device's buttons.
+* GUI: when this computer is the music source, the slider sets the
+  volume of its audio link, so the desktop's volume follows it.
+* GUI: when a SoundLink Color II cannot reach this computer's volume
+  because BlueZ's mpris-proxy does not run, a row offers to start it.
+* GUI: in party mode, the "Party mode" group says which volume
+  controls change which speaker, and the window asks before it uses
+  the second speaker, because that breaks the party.
+* Packaging: an RPM spec for Fedora 44, published on COPR.
+
+### Changed
+
+* Library (breaking): `AudioState::classify` takes only the device's
+  connection state and the transport states, and
+  `DEVICE_STARTED_STREAM_FAILS` is gone.
+
 ### Fixed
 
 * `--audio-state` and the GUI no longer say that a QC Ultra which
   connected by itself has no working audio stream: with BlueZ 5.88 that
   stream plays. The reconnect hint now shows only when BlueZ has no
-  media transport for the device. In the library,
-  `AudioState::classify` takes only the transport states, and
-  `DEVICE_STARTED_STREAM_FAILS` is gone.
+  media transport for the device.
 * CLI: `--disconnect-device` with this computer's own address no
   longer fails with "connection reset by peer" after a QC35 II obeyed
   it; the result is checked with BlueZ instead. A disconnect of
@@ -441,7 +463,8 @@ First Rust release: a port of the original C implementation, with the
 `bose-connect` library, the `bose-connect-app-linux` CLI and a C FFI
 (`bose_connect.h`).
 
-[Unreleased]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.6.0...v0.6.1

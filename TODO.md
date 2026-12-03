@@ -17,15 +17,11 @@ history; the captures behind each protocol item are in
 
 ## Priority 2: installers for more distributions
 
-- [ ] Make the app installable on more distributions. Nothing is
-      published yet: `packaging/aur/bose-connect-gui` and
-      `bose-connect-cli` (Arch, and derivatives such as CachyOS and
-      Manjaro) are not on the AUR. The `.deb`
-      (Ubuntu 26.04 and Debian testing) is built by `release.yml`
-      and attached to each release from the next one on. Publish the
-      AUR packages, and look at Fedora (RPM), Flatpak and AppImage;
-      the GUI needs GTK 4.22 and libadwaita 1.9, which older releases
-      of some distributions do not ship.
+- [ ] Make the app installable on more distributions. The AUR
+      (`bose-connect-gui`, `bose-connect-cli`), the `.deb` attached to
+      each release and the Fedora COPR exist; Flatpak is next. The GUI
+      needs GTK 4.22 and libadwaita 1.9, which older releases of some
+      distributions do not ship.
 
 ## Priority 3: other features
 
@@ -43,10 +39,6 @@ history; the captures behind each protocol item are in
 - [ ] GUI: the self-voice row always shows "Medium" and the "Visible
       for pairing" switch always starts off; read both from the
       device like the other settings.
-- [ ] QC35 II (firmware 4.8.1): `--disconnect-device <phone>`
-      disconnects the phone, then the headphones close the control
-      connection and the CLI fails with "Connection reset by peer"
-      before it can verify. Reconnect and verify instead of failing.
 - [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
       connects to this computer, music usually does not play until
       the headphones are disconnected and connected again; sometimes

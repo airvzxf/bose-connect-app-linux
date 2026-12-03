@@ -10,7 +10,7 @@
 # `rpmbuild -ba bose-connect.spec`.
 
 Name:           bose-connect
-Version:        0.8.0
+Version:        0.9.0
 Release:        1%{?dist}
 Summary:        Control Bose Bluetooth headphones and speakers
 License:        AGPL-3.0-or-later
@@ -103,5 +103,8 @@ appstream-util validate-relax --nonet \
 %{_bindir}/bose-connect-app-linux
 
 %changelog
+* Wed Dec 02 2026 Israel Roldan <israel.alberto.rv@gmail.com> - 0.9.0-1
+- Version 0.9.0.
+
 * Sat Nov 28 2026 Israel Roldan <israel.alberto.rv@gmail.com> - 0.8.0-1
 - First RPM package: bose-connect-gui and bose-connect-cli.
