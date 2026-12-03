@@ -998,12 +998,12 @@ strongest, `0a` hears the surroundings), a byte only tried as `00`, the
 immersive audio and the wind block. In the 47-byte reply, counting from
 0:
 
-| Byte | Meaning                                                       |
-| ---- | ------------------------------------------------------------- |
-| 3    | `01` in the slots for the user's modes                        |
-| 4    | `01` once such a slot holds a mode                            |
-| 42   | noise cancelling                                              |
-| 44   | immersive audio (`00` off, `01` still, `02` motion)           |
+| Byte | Meaning                                                              |
+| ---- | -------------------------------------------------------------------- |
+| 3    | `01` in the slots for the user's modes                               |
+| 4    | `01` once such a slot holds a mode                                   |
+| 42   | noise cancelling                                                     |
+| 44   | immersive audio (`00` off, `01` still, `02` motion)                  |
 | 46   | wind block; with `01`, a noise cancelling of `03` was stored as `00` |
 
 Writing the slots of the built-in modes (0–2) has not been tried; the
