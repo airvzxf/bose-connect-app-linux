@@ -26,12 +26,6 @@ history; the captures behind each protocol item are in
 - [ ] macOS and Windows: only `connection.rs` (the BlueZ RFCOMM
       socket) and the BlueZ audio state need a platform shim.
 
-## Documentation
-
-- [ ] An example under `crates/bose-connect/examples/` that drives a
-      real device end to end.
-- [ ] A Python example using `ctypes` against `libbose_connect.so`.
-
 ## QA
 
 - [ ] Cargo-fuzz harnesses for `parse_hex_packet` and
