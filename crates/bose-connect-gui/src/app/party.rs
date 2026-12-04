@@ -359,6 +359,10 @@ fn rate_row(rate: u32, sender: &flume::Sender<AppMsg>) -> adw::ActionRow {
         row.set_subtitle(&t!("party-rate-reconnect", rate = khz.as_str()));
     } else {
         row.set_subtitle(&t!("party-rate-wrong", rate = khz.as_str()));
+        // A Flatpak sandbox cannot configure or restart WirePlumber.
+        if crate::services::sandbox::is_flatpak() {
+            return row;
+        }
         let button = Button::with_label(&t!("party-rate-fix"));
         button.set_valign(gtk::Align::Center);
         let s = sender.clone();

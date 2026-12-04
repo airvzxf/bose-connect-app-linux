@@ -234,6 +234,9 @@ sudo dnf install bose-connect-gui   # the GTK 4 window
 sudo dnf install bose-connect-cli   # the command line tool
 ```
 
+On other distributions, build the window as a Flatpak from this
+repository; `packaging/README.md` has the commands.
+
 The recipes live in `packaging/`; see `packaging/README.md`.
 
 [latest-release]: https://github.com/airvzxf/bose-connect-app-linux/releases/latest

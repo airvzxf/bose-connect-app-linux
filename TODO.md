@@ -19,9 +19,11 @@ history; the captures behind each protocol item are in
 
 - [ ] Make the app installable on more distributions. The AUR
       (`bose-connect-gui`, `bose-connect-cli`), the `.deb` attached to
-      each release and the Fedora COPR exist; Flatpak is next. The GUI
-      needs GTK 4.22 and libadwaita 1.9, which older releases of some
-      distributions do not ship.
+      each release, the Fedora COPR and a Flatpak manifest exist; next
+      is to publish the Flatpak on Flathub, which builds offline and
+      needs the crates listed as sources. The GUI needs GTK 4.22 and
+      libadwaita 1.9, which older releases of some distributions do
+      not ship.
 
 ## Priority 3: other features
 

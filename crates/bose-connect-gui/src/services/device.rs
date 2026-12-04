@@ -775,8 +775,11 @@ impl RealService {
             // Only the SoundLink Color II was seen to need it: a QC
             // Ultra sends its volume changes to this computer without
             // one.
-            let avrcp_player = (local_source && device_id == SOUNDLINK_COLOR_II)
-                .then(crate::services::mpris::avrcp_player);
+            // A Flatpak sandbox hides whether `mpris-proxy` runs.
+            let avrcp_player = (local_source
+                && device_id == SOUNDLINK_COLOR_II
+                && !crate::services::sandbox::is_flatpak())
+            .then(crate::services::mpris::avrcp_player);
             Ok(DeviceSnapshot {
                 address,
                 name: status.name.clone(),

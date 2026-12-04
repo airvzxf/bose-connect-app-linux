@@ -107,6 +107,28 @@ copr-cli build bose-connect \
 On each release, set `Version`, reset `Release` to 1 and add a
 `%changelog` entry.
 
+## Flatpak (`flatpak/`)
+
+`flatpak/io.github.airvzxf.bose-connect-app-linux.yml` builds the
+window from this checkout on the GNOME 51 runtime, so it also runs on
+distributions without GTK 4.22. Cargo downloads the crates while
+building. From the repository root:
+
+```bash
+flatpak remote-add --user --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.flatpak.Builder
+flatpak run org.flatpak.Builder --user --install --force-clean \
+    --install-deps-from=flathub --state-dir=target/flatpak/state \
+    target/flatpak/build \
+    packaging/flatpak/io.github.airvzxf.bose-connect-app-linux.yml
+flatpak run io.github.airvzxf.bose-connect-app-linux
+```
+
+The sandbox cannot see `mpris-proxy` or restart WirePlumber, so the
+window hides the `mpris-proxy` notice and the button that sets
+44.1 kHz.
+
 ## Check the metadata
 
 ```bash
