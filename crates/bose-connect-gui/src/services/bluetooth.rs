@@ -10,6 +10,9 @@
 //! - Signal subscription on
 //!   `org.freedesktop.DBus.ObjectManager.{InterfacesAdded,InterfacesRemoved}`
 //!   for live updates as the kernel brings devices up / down.
+//! - `PropertiesChanged` of `org.bluez.Device1` and
+//!   `org.bluez.MediaTransport1`, for devices that connect or
+//!   disconnect and audio that starts or stops.
 //!
 //! The service is **optional**: when BlueZ is not running (the
 //! common case in `cargo check` smoke tests and CI), `connect()`
@@ -30,6 +33,9 @@ pub enum DiscoveryEvent {
     AdapterPowered(bool),
     DeviceFound(DiscoveredDevice),
     DeviceRemoved(String), // D-Bus object path
+    /// A device connected, disconnected or was renamed, or its audio
+    /// link to this computer changed.
+    LinkChanged,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -159,6 +165,23 @@ impl BluetoothDiscovery {
             },
         ));
 
+        for interface in [BLUEZ_DEVICE_INTERFACE, BLUEZ_TRANSPORT_INTERFACE] {
+            let tx_changed = tx.clone();
+            discovery.subscriptions.push(conn.subscribe_to_signal(
+                Some(BLUEZ_BUS_NAME),
+                Some("org.freedesktop.DBus.Properties"),
+                Some("PropertiesChanged"),
+                None,
+                Some(interface),
+                gtk::gio::DBusSignalFlags::NONE,
+                move |signal| {
+                    if affects_link(signal.parameters) {
+                        let _ = tx_changed.send(DiscoveryEvent::LinkChanged);
+                    }
+                },
+            ));
+        }
+
         // Seed the discover list with the current set of
         // devices so the user sees them even without an active
         // scan.
@@ -214,6 +237,27 @@ impl BluetoothDiscovery {
 // signal + initial-state walkers
 // ---------------------------------------------------------------------------
 
+/// Whether a `PropertiesChanged(interface, changed, invalidated)` of
+/// a device or its audio transport touches what the window shows.
+/// Signal strength (while scanning) and volume changes do not.
+fn affects_link(parameters: &gtk::glib::Variant) -> bool {
+    let interface = parameters.try_child_value(0);
+    let shown: &[&str] = match interface.as_ref().and_then(|v| v.str()) {
+        Some(BLUEZ_DEVICE_INTERFACE) => &["Connected", "Paired", "Alias", "Name", "Modalias"],
+        Some(BLUEZ_TRANSPORT_INTERFACE) => &["State"],
+        _ => return false,
+    };
+    // `VariantDict::new` panics on anything but a{sv}.
+    let Some(changed) = parameters
+        .try_child_value(1)
+        .filter(|c| c.is_type(gtk::glib::VariantTy::VARDICT))
+    else {
+        return false;
+    };
+    let changed = VariantDict::new(Some(&changed));
+    shown.iter().any(|key| changed.contains(key))
+}
+
 /// Decode `InterfacesAdded` body. The signature is
 /// `(oa{sa{sv}})` — first the new object path, then a
 /// dict-of-{interface → dict-of-{prop → variant}}.
@@ -230,6 +274,11 @@ fn handle_interfaces_added(
         Some(v) => v,
         None => return,
     };
+
+    // The audio link to a device came up.
+    if interface_props(&iface_v, BLUEZ_TRANSPORT_INTERFACE).is_some() {
+        let _ = tx.send(DiscoveryEvent::LinkChanged);
+    }
 
     // `iface_v` is the `a{sa{sv}}` dict of
     // interface-name → props; only the `a{sv}` props fit a
@@ -262,6 +311,15 @@ fn handle_interfaces_removed(
     let path_v = body.try_child_value(0);
     let path: Option<String> = path_v.as_ref().and_then(|v| v.str().map(str::to_owned));
     let Some(path) = path else { return };
+
+    // The audio link to a device went down.
+    let interfaces: Vec<String> = body
+        .try_child_value(1)
+        .and_then(|v| v.get())
+        .unwrap_or_default();
+    if interfaces.iter().any(|i| i == BLUEZ_TRANSPORT_INTERFACE) {
+        let _ = tx.send(DiscoveryEvent::LinkChanged);
+    }
 
     let mut snap = snapshot.lock();
     let before = snap.len();
@@ -660,7 +718,32 @@ pub fn indexed_snapshot(devices: &[DiscoveredDevice]) -> HashMap<String, Discove
 
 #[cfg(test)]
 mod tests {
-    use super::{avrcp_volume, is_bose_modalias, PairedBose};
+    use super::{
+        affects_link, avrcp_volume, is_bose_modalias, PairedBose, BLUEZ_DEVICE_INTERFACE,
+        BLUEZ_TRANSPORT_INTERFACE,
+    };
+    use gtk::glib::prelude::ToVariant;
+
+    #[test]
+    fn only_shown_properties_affect_the_link() {
+        let signal = |interface: &str, key: &str| {
+            let changed = gtk::glib::VariantDict::new(None);
+            changed.insert(key, true);
+            let signal = gtk::glib::Variant::tuple_from_iter([
+                interface.to_variant(),
+                changed.end(),
+                Vec::<String>::new().to_variant(),
+            ]);
+            assert_eq!(signal.type_().as_str(), "(sa{sv}as)");
+            signal
+        };
+        assert!(affects_link(&signal(BLUEZ_DEVICE_INTERFACE, "Connected")));
+        assert!(affects_link(&signal(BLUEZ_TRANSPORT_INTERFACE, "State")));
+        assert!(!affects_link(&signal(BLUEZ_DEVICE_INTERFACE, "RSSI")));
+        assert!(!affects_link(&signal(BLUEZ_TRANSPORT_INTERFACE, "Volume")));
+        assert!(!affects_link(&signal("org.bluez.Battery1", "State")));
+        assert!(!affects_link(&("x",).to_variant()));
+    }
 
     #[test]
     fn avrcp_volume_rounds_back_to_the_same_level() {
