@@ -6,6 +6,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+### Fixed
+
+* `--remove-device`, `--connect-device` and `--disconnect-device` wait
+  up to 3 s for the device to start answering, instead of taking 1 s of
+  silence as success.
+
 ## [0.10.0][] - 2026-12-04
 
 ### Added

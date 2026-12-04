@@ -1901,6 +1901,12 @@ fn is_receive_timeout(e: &BoseError) -> bool {
 /// RESULT (captured 2026-10-07).
 const PAIRED_RESULT_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long [`write_paired`] waits for the first byte of the reply. One
+/// receive timeout (1 s) is too short: after 30 s without traffic a
+/// SoundLink Color II took 0.6 to 0.9 s to answer, and once longer than
+/// 1 s (captured 2026-12-04).
+const PAIRED_FIRST_BYTE_TIMEOUT: Duration = Duration::from_secs(3);
+
 /// Send a paired-device packet (`connect_device`, `disconnect_device`,
 /// `remove_device`) and wait for its final RESULT.
 ///
@@ -1915,15 +1921,15 @@ const PAIRED_RESULT_TIMEOUT: Duration = Duration::from_secs(15);
 /// | disconnect | SLC II 4.0.1          | `04 02 07 00`, `04 02 07 06 <addr>`, then `04 02 06 06 <addr>`         |
 /// | disconnect | QC35 II 4.8.1         | `04 02 07 07 21 <addr>`, then `04 02 06 06 <addr>`                     |
 /// | remove     | C code                | `04 03 06 06 <addr>`                                                   |
-/// | remove     | SLC II 4.0.1          | nothing at all                                                         |
+/// | remove     | SLC II 4.0.1          | `04 03 07 00`, then `04 03 06 06 <addr>`                               |
 ///
 /// Notifications of other functions (`05 01` active source, …) arrive
 /// in between and are skipped.
 ///
 /// Rules:
 ///
-/// 1. No byte at all before the receive timeout or end of stream:
-///    success (SLC II `remove_device`).
+/// 1. No byte at all before [`PAIRED_FIRST_BYTE_TIMEOUT`] or end of
+///    stream: success; the caller has to check the state it asked for.
 /// 2. A RESULT for this function whose payload starts with `address`:
 ///    success.
 /// 3. An ERROR for this function: [`BoseError::DeviceError`].
@@ -1943,9 +1949,13 @@ pub(crate) fn write_paired<I: BoseIo>(
     io.bose_send(send)?;
     let (block, function) = (send[0], send[1]);
 
-    let first = match read_first_byte(io)? {
-        FirstByte::Byte(byte) => byte,
-        FirstByte::Timeout | FirstByte::Closed => return Ok(()),
+    let first_byte_deadline = Instant::now() + PAIRED_FIRST_BYTE_TIMEOUT;
+    let first = loop {
+        match read_first_byte(io)? {
+            FirstByte::Byte(byte) => break byte,
+            FirstByte::Timeout if Instant::now() < first_byte_deadline => {}
+            FirstByte::Timeout | FirstByte::Closed => return Ok(()),
+        }
     };
     let deadline = Instant::now() + PAIRED_RESULT_TIMEOUT;
     let (mut header, mut payload) = read_packet_from(io, first)?;

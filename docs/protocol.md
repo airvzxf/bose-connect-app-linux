@@ -596,11 +596,22 @@ BlueZ when the target is this computer, and otherwise with
 ```text
 > 04 03 05 06 <addr>
 < 04 03 06 06 <addr>        # C acknowledgement
-                            # SoundLink Color II 4.0.1: no reply at all
+< 04 03 07 00  04 03 06 06 <addr>      # SoundLink Color II
+< 04 03 07 00  04 02 07 06 <addr>  05 01 03 09 00 02 01 00 00 00 00 00 00
+  04 02 06 06 <addr>  04 03 06 06 <addr>
+                            # SoundLink Color II, <addr> was connected
 ```
 
-The library treats "no byte before the receive timeout" as success.
-Whether a late reply follows is not known.
+Verified on a SoundLink Color II, firmware 4.0.1 (2026-12-04):
+
+* A connected device is disconnected first (the `04 02` packets).
+* An address that is no longer in the list gets the same answer as a
+  disconnected device.
+* Nothing else followed within 60 s (30 s for the absent address).
+* After 30 s without traffic the reply took 0.6 to 0.9 s.
+
+The library waits 3 s for the first byte. If none arrives it reports
+success, and the caller has to check the paired list.
 
 ### `04 08` pairing mode (C) — `pairing()`, `set_pairing(on)`
 

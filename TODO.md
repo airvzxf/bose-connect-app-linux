@@ -18,9 +18,6 @@ history; the captures behind each protocol item are in
 - [ ] QC Ultra media keys: play/pause (`01`) never completes and
       locks every key and the phone's own controls until the phone
       reconnects. The CLI and the GUI refuse it there.
-- [ ] `write_paired` treats "no reply before the receive timeout" as
-      success (SoundLink Color II remove-device). Check whether a
-      late reply follows; only test with a source you can pair again.
 
 ## Portability
 
