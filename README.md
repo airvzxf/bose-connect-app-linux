@@ -234,8 +234,13 @@ sudo dnf install bose-connect-gui   # the GTK 4 window
 sudo dnf install bose-connect-cli   # the command line tool
 ```
 
-On other distributions, build the window as a Flatpak from this
-repository; `packaging/README.md` has the commands.
+On other distributions, install the window as a Flatpak: from the
+next release on, the [latest release][latest-release] has a `.flatpak`
+file (x86_64). It does not update itself.
+
+```bash
+flatpak install --user ./bose-connect-gui-*.flatpak
+```
 
 The recipes live in `packaging/`; see `packaging/README.md`.
 

@@ -143,11 +143,33 @@ jobs:
           path: target/debian/bose-connect_*.deb
           if-no-files-found: error
 
+  flatpak:
+    name: 'Build · Flatpak bundle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [validate-tag-input, verify-tag-reachability]
+    steps:
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            flatpak flatpak-builder elfutils
+      - name: Checkout at tag SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - run: packaging/flatpak/build-flatpak.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak
+          path: target/flatpak/bose-connect-gui-*.flatpak
+          if-no-files-found: error
+
   publish:
     name: 'Publish · crates.io + GitHub Release + binaries'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [validate-tag-input, verify-tag-reachability, deb]
+    needs: [validate-tag-input, verify-tag-reachability, deb, flatpak]
     # Deployment rules on the `release` environment only allow `v*`
     # tags and `main` (workflow_dispatch). crates.io's trusted
     # publisher for bose-connect is bound to this workflow file and
@@ -211,6 +233,12 @@ jobs:
           name: deb
           path: deb
 
+      - name: Download the Flatpak bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak
+          path: flatpak
+
       - name: Stage release artefacts
         run: |
           set -euo pipefail
@@ -222,6 +250,7 @@ jobs:
           # building inside the git checkout.
           cp crates/bose-connect/bose_connect.h release/
           cp deb/bose-connect_*.deb release/
+          cp flatpak/bose-connect-gui-*.flatpak release/
           (cd release && sha256sum -b -- * > SHA256SUMS)
 
       - name: Authenticate with crates.io (trusted publishing)
@@ -271,4 +300,5 @@ jobs:
             release/libbose_connect.a
             release/bose_connect.h
             release/bose-connect_*.deb
+            release/bose-connect-gui-*.flatpak
             release/SHA256SUMS

@@ -18,6 +18,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 * Library: `BoseDevice::self_voice()` and `pairing()` read the
   self-voice level and the pairing mode.
 
+* Each release has a Flatpak bundle of the window
+  (`bose-connect-gui-<version>-x86_64.flatpak`), for distributions
+  without GTK 4.22.
+
 ### Changed
 
 * The window's application id is now
