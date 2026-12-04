@@ -4,12 +4,7 @@ Open work only. Finished items are in `CHANGELOG.md` and the git
 history; the captures behind each protocol item are in
 [`docs/protocol.md`](docs/protocol.md).
 
-## Priority 1: party and stereo mode (#8)
-
-- [ ] A left/right swap: `04 0b 02 01 03` is accepted but changes
-      nothing. Untested: join with the other speaker as the primary.
-
-## Priority 2: other features
+## Features
 
 - [ ] QC Ultra (firmware 1.6.7) on KDE Plasma, CachyOS: after it
       connects to this computer, music usually does not play until

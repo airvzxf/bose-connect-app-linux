@@ -380,6 +380,7 @@ auto play/pause and audio modes. See
 Two SoundLink Color II speakers can play the same music. The speaker
 you talk to receives it and forwards it to the other one; in stereo
 mode it plays the left channel and the other speaker the right one.
+To swap them, separate the speakers and join again from the other one.
 
 ```bash
 bose-connect-app-linux SPEAKER_1 --party-join SPEAKER_2   # "Party mode"
