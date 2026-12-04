@@ -687,9 +687,18 @@ right one ("Stereo mode"; checked with `speaker-test -c 2 -t wav`:
 "Front Left" only from the White, "Front Right" only from the Black);
 `01` goes back to party mode, both speakers playing both channels.
 `04 0b 02 01 03` is answered `04 0b 03 01 03`, but the mode read back
-stays `02` and nothing audible changes: there is no left/right swap.
+stays `02` and nothing audible changes.
 A speaker that is not joined echoes `02` once and keeps mode `00`, so
 the library reads the mode back after a switch.
+
+To swap left and right, leave and join again from the other speaker: the
+speaker the client talks to plays the left channel. Verified on
+2026-12-04 with the client talking to the Black, this computer as the source:
+the Black announced "left" and the White "right", and a tone in each
+channel came from that speaker. The first join, with the White
+connected to this computer, ended in ERROR `0d`. With the White
+disconnected from it, two joins of two were accepted, but the Black locked
+up within 25 s of the first one. The cause of either failure is unknown.
 
 The QC Ultra Headphones (firmware 1.6.7) do not have this function:
 
