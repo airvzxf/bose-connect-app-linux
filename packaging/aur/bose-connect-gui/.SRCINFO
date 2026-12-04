@@ -16,6 +16,6 @@ pkgbase = bose-connect-gui
 	optdepends = libpulse: restart the audio stream after a party-mode change (pactl)
 	optdepends = wireplumber: 44.1 kHz for Bluetooth speakers in party mode
 	source = bose-connect-gui-0.10.0.tar.gz::https://github.com/airvzxf/bose-connect-app-linux/archive/refs/tags/v0.10.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = 2d7e91afa6a78a5598d9554d95e8389a181d8453fddadac06930d250e0a0a670
 
 pkgname = bose-connect-gui
