@@ -15,11 +15,8 @@ history; the captures behind each protocol item are in
 
 ## Protocol questions (need hardware; batch them with the party-mode session)
 
-- [ ] QC Ultra: decode `1f 08`, `1f 02`, the other audio-mode settings
-      bytes and the "Source / multipoint" settings.
-- [ ] QC Ultra: it sends notifications to a second client only after
-      a subscription (`09 02`). Block 5 (volume) works, firmware
-      1.6.7; try the other blocks.
+- [ ] QC Ultra: decode `1f 02` and the other audio-mode settings
+      bytes.
 - [ ] QC Ultra media keys: play/pause (`01`) never completes and
       locks every key and the phone's own controls until the phone
       reconnects. The CLI and the GUI refuse it there.

@@ -436,9 +436,11 @@ from a laptop was verified in the app and with the button.
 < 01 09 03 0b 80 09 03 00 01 40 08 00 00 00 80
 ```
 
-### `01 0a`, `01 0c` (QC Ultra)
+### `01 0a` multipoint, `01 0c` (QC Ultra)
 
-Read `07` and `01`; meaning unknown.
+`01 0a 01 00` reads `07` with multipoint on and `06` with it off (bit 0;
+firmware 1.6.7, switched in the Bose app). Switching it off disconnects
+the second device. `01 0c` reads `01`; meaning unknown.
 
 ### `01 0b` self voice (C) — `self_voice()`, `set_self_voice(level)`
 
@@ -997,6 +999,28 @@ answers it with ERROR `04`; `02 01` answers ERROR `05`. The shortcut
 button (tap and hold) produced no packet while a subscription was open.
 A press can only be seen through what it changes.
 
+**QC Ultra** (firmware 1.6.7, 2026-12-04), phone playing and the laptop
+as a second client, subscribed to every block it has:
+
+```text
+> 09 02 01 00                 < 09 02 03 04 00 00 00 00   # nothing subscribed
+> 09 02 02 05 01 80 04 22 ff  < 09 02 03 04 80 04 22 ff   # blocks 0-7, 9, 13, 18, 31
+```
+
+| Event                           | Packets                                           |
+| ------------------------------- | ------------------------------------------------- |
+| every 55 s                      | battery `02 02`                                   |
+| volume strip                    | `05 05`                                           |
+| play, pause, next track         | play state `05 04`, now-playing `05 06`           |
+| taken off and put back on       | only the pause and the play it causes             |
+| audio mode changed (button)     | `1f 03`, `05 0f`, `05 10`                         |
+| audio mode changed (a client)   | `05 0f`, when the immersive audio changes         |
+| phone disconnected, reconnected | `06 04 03 07 <addr> 0a`, `04 01 06 07 <addr> ff`  |
+
+It sent nothing when the active source changed between the phone and the
+laptop (`05 01`), or when another client changed the equalizer (`01 07`)
+or "Remember my mode" (`1f 05`).
+
 ## Block 1f: audio modes (QC Ultra, QC45)
 
 Captured on a QC Ultra, firmware 1.6.7. The QC45 differences are below.
@@ -1054,6 +1078,7 @@ immersive audio and the wind block. In the 47-byte reply, counting from
 | ---- | -------------------------------------------------------------------- |
 | 3    | `01` in the slots for the user's modes                               |
 | 4    | `01` once such a slot holds a mode                                   |
+| 5    | `01` when the mode is a favourite                                    |
 | 42   | noise cancelling                                                     |
 | 44   | immersive audio (`00` off, `01` still, `02` motion)                  |
 | 46   | wind block; with `01`, a noise cancelling of `03` was stored as `00` |
@@ -1067,8 +1092,13 @@ Other functions of the block:
 > 1f 00 01 00   < 1f 00 03 05 "1.0.0"          # block version
 > 1f 02 01 00   < 1f 02 03 07 03 07 00 00 00 1f 02   # unknown
 > 1f 05 01 00   < 1f 05 03 01 01               # "Remember my mode" — remember_audio_mode()
-> 1f 08 01 00   < 1f 08 03 03 0a 00 07         # unknown
+> 1f 08 01 00   < 1f 08 03 03 0a 00 07         # favourite modes
 ```
+
+`1f 08` is the number of slots (10) and a big-endian bit set of the
+favourite modes: removing the star of Aware (slot 1) in the Bose app
+changed `00 07` to `00 05`. `1f 02` reads the same in the three built-in
+modes.
 
 `1f 05 02 01 xx` sets "Remember my mode" (verified).
 
@@ -1159,7 +1189,8 @@ modes instead. Volume scale 31, clamped. "Next" works; play/pause
 locks media control (see block 05). With multipoint off it accepts
 one source at a time, so the laptop needs multipoint on to connect
 next to the phone. Refuses a new connection for about a second after
-the previous one. Sends no notifications to a second client.
+the previous one. Sends notifications to a second client only after a
+subscription (see `09 02`).
 
 ### QC45
 
