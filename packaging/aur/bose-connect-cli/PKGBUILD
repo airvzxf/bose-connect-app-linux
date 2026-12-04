@@ -23,7 +23,7 @@ depends=(
 )
 makedepends=('cargo')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('2d7e91afa6a78a5598d9554d95e8389a181d8453fddadac06930d250e0a0a670')
 
 _srcdir="bose-connect-app-linux-${pkgver}"
 
