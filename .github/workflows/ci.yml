@@ -171,6 +171,25 @@ jobs:
           bose-connect-app-linux --help >/dev/null
           if ldd /usr/bin/bose-connect-gui | grep 'not found'; then exit 1; fi
 
+  flatpak:
+    name: 'T2 · Flatpak bundle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The release workflow builds the same bundle; this job catches a
+    # broken one before a tag does.
+    steps:
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            flatpak flatpak-builder elfutils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: packaging/flatpak/build-flatpak.sh
+      - name: Install the bundle
+        run: |
+          flatpak install --user -y --noninteractive ./target/flatpak/bose-connect-gui-*.flatpak
+          flatpak run io.github.airvzxf.bose-connect-app-linux --version
+
   gui:
     name: 'T2 · gui (Arch Linux: GTK 4.22, libadwaita 1.9)'
     runs-on: ubuntu-latest

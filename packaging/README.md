@@ -112,18 +112,18 @@ On each release, set `Version`, reset `Release` to 1 and add a
 `flatpak/io.github.airvzxf.bose-connect-app-linux.yml` builds the
 window from this checkout on the GNOME 51 runtime, so it also runs on
 distributions without GTK 4.22. Cargo downloads the crates while
-building. From the repository root:
+building. Build the bundle with:
 
 ```bash
-flatpak remote-add --user --if-not-exists flathub \
-    https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user flathub org.flatpak.Builder
-flatpak run org.flatpak.Builder --user --install --force-clean \
-    --install-deps-from=flathub --state-dir=target/flatpak/state \
-    target/flatpak/build \
-    packaging/flatpak/io.github.airvzxf.bose-connect-app-linux.yml
-flatpak run io.github.airvzxf.bose-connect-app-linux
+packaging/flatpak/build-flatpak.sh
+# → target/flatpak/bose-connect-gui-<version>-x86_64.flatpak
+flatpak install --user ./target/flatpak/bose-connect-gui-*.flatpak
 ```
+
+The script needs `flatpak` and `flatpak-builder` (or the Flatpak
+`org.flatpak.Builder`). CI builds and installs the bundle on every pull
+request (job `flatpak`), and the release workflow attaches it to the
+GitHub Release. It is not on Flathub.
 
 The sandbox cannot see `mpris-proxy` or restart WirePlumber, so the
 window hides the `mpris-proxy` notice and the button that sets
