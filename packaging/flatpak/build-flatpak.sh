@@ -18,6 +18,16 @@ fi
 mkdir -p "$out"
 rm -rf "$out/repo"
 flatpak remote-add --user --if-not-exists flathub "$flathub"
+# Flathub sometimes answers 503 for a static delta (a prepacked download).
+# Retry without deltas: slower, but it installs the same commit.
+if ! "${builder[@]}" --user --force-clean --install-deps-from=flathub \
+    --install-deps-only --state-dir="$out/state" \
+    "$out/build" "packaging/flatpak/$id.yml"; then
+    echo "::warning::Flathub download failed, retrying without static deltas"
+    runtime="$(sed -n "s/^runtime-version: *'\(.*\)'/\1/p" "packaging/flatpak/$id.yml")"
+    flatpak install --user -y --noninteractive --or-update --no-static-deltas \
+        flathub "org.gnome.Platform//$runtime" "org.gnome.Sdk//$runtime"
+fi
 "${builder[@]}" --user --force-clean --install-deps-from=flathub \
     --state-dir="$out/state" --repo="$out/repo" \
     "$out/build" "packaging/flatpak/$id.yml"
