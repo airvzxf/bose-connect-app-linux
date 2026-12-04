@@ -323,12 +323,59 @@ fn remove_succeeds_on_the_c_acknowledgement() {
 }
 
 #[test]
-fn remove_succeeds_when_nothing_arrives_before_the_receive_timeout() {
-    // Capture (2026-10-05), SoundLink Color II: no reply at all.
+fn remove_waits_through_receive_timeouts_for_the_first_byte() {
+    // Capture (2026-12-04), SoundLink Color II: PROCESSING, then RESULT.
+    // Here they start after three 0.2 s receive timeouts, and must not
+    // be left for the next request.
+    let (remove, battery) = run_against_device(
+        |d| {
+            expect_request(d, remove_request(PHONE));
+            thread::sleep(Duration::from_millis(700));
+            answer(d, &[0x04, 0x03, 0x07, 0x00]);
+            answer(d, &packet(&[0x04, 0x03, 0x06, 0x06], PHONE, &[]));
+            expect_request(d, BATTERY_REQUEST);
+            answer(d, &BATTERY_REPLY_80);
+        },
+        |c| {
+            c.set_read_timeout(Some(Duration::from_millis(200)))
+                .expect("set_read_timeout");
+            let start = Instant::now();
+            let remove = remove_device(c, BdAddr { b: PHONE });
+            assert!(
+                start.elapsed() >= Duration::from_millis(600),
+                "returned before the reply"
+            );
+            (remove, get_battery_level(c))
+        },
+    );
+    assert!(remove.is_ok(), "got {remove:?}");
+    assert_eq!(battery.expect("battery after remove"), 80);
+}
+
+#[test]
+fn remove_reports_an_error_that_arrives_after_a_receive_timeout() {
     let result = run_against_device(
         |d| {
             expect_request(d, remove_request(PHONE));
-            thread::sleep(Duration::from_millis(600));
+            thread::sleep(Duration::from_millis(700));
+            answer(d, &[0x04, 0x03, 0x04, 0x01, 0x05]);
+        },
+        |c| {
+            c.set_read_timeout(Some(Duration::from_millis(200)))
+                .expect("set_read_timeout");
+            remove_device(c, BdAddr { b: PHONE })
+        },
+    );
+    assert!(is_device_error(&result, 0x04, 0x03, 0x05), "got {result:?}");
+}
+
+#[test]
+fn remove_succeeds_when_the_device_stays_silent() {
+    let result = run_against_device(
+        |d| {
+            expect_request(d, remove_request(PHONE));
+            // Keep the link open until the client gives up and closes it.
+            assert_eq!(d.read(&mut [0u8; 1]).expect("read"), 0);
         },
         |c| {
             c.set_read_timeout(Some(Duration::from_millis(200)))
