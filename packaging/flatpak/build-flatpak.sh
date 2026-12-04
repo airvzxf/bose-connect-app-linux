@@ -25,8 +25,12 @@ if ! "${builder[@]}" --user --force-clean --install-deps-from=flathub \
     "$out/build" "packaging/flatpak/$id.yml"; then
     echo "::warning::Flathub download failed, retrying without static deltas"
     runtime="$(sed -n "s/^runtime-version: *'\(.*\)'/\1/p" "packaging/flatpak/$id.yml")"
-    flatpak install --user -y --noninteractive --or-update --no-static-deltas \
-        flathub "org.gnome.Platform//$runtime" "org.gnome.Sdk//$runtime"
+    install=(flatpak install --user -y --noninteractive --or-update --no-static-deltas flathub)
+    "${install[@]}" "org.gnome.Platform//$runtime" "org.gnome.Sdk//$runtime"
+    # The SDK names the branch of its extensions.
+    branch="$(flatpak info --user --show-metadata "org.gnome.Sdk//$runtime" |
+        sed -n '/^\[Extension org.freedesktop.Sdk.Extension\]/,/^\[/s/^version *= *//p')"
+    "${install[@]}" "org.freedesktop.Sdk.Extension.rust-stable//$branch"
 fi
 "${builder[@]}" --user --force-clean --install-deps-from=flathub \
     --state-dir="$out/state" --repo="$out/repo" \
