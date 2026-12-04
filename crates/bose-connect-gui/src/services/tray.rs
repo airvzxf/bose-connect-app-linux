@@ -501,7 +501,7 @@ fn pixmap_element_type() -> &'static gtk::glib::VariantTy {
 fn prop_value(snap: &TraySnapshot, property: &str) -> gtk::glib::Variant {
     match property {
         "Category" => "ApplicationStatus".to_variant(),
-        "Id" => "com.airvzxf.bose-connect-gui".to_variant(),
+        "Id" => "io.github.airvzxf.bose-connect-app-linux".to_variant(),
         "Title" => if snap.connected {
             crate::t!("tray-battery", percent = snap.battery)
         } else if snap.name.is_empty() {

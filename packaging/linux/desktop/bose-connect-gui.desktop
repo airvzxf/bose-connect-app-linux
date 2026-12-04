@@ -4,13 +4,13 @@ Version=1.0
 Name=Bose Connect for Linux
 GenericName=Bluetooth Headphone Controller
 Comment=Control Bose Bluetooth headphones and speakers
-# The packages install this file as com.airvzxf.bose-connect-gui.desktop
+# The packages install this file as io.github.airvzxf.bose-connect-app-linux.desktop
 # and the icon under the same name in the hicolor theme.
-Icon=com.airvzxf.bose-connect-gui
+Icon=io.github.airvzxf.bose-connect-app-linux
 Exec=bose-connect-gui
 Terminal=false
 Categories=AudioVideo;Audio;
 Keywords=Bose;Bluetooth;Headphones;QuietComfort;SoundLink;
 StartupNotify=true
-StartupWMClass=com.airvzxf.bose-connect-gui
+StartupWMClass=io.github.airvzxf.bose-connect-app-linux
 SingleMainWindow=true

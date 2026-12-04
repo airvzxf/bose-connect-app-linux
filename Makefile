@@ -24,7 +24,7 @@ CRATE_TOP          := crates/bose-connect-gui
 RESOURCE_DIR       := $(CRATE_TOP)/resources
 PACKAGING_LINUX    := packaging/linux
 DESKTOP_FILE       := $(PACKAGING_LINUX)/desktop/$(BINARY_NAME).desktop
-METAINFO_FILE      := $(PACKAGING_LINUX)/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml
+METAINFO_FILE      := $(PACKAGING_LINUX)/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 BASH_COMPLETION    := $(PACKAGING_LINUX)/bash-completion/$(BINARY_NAME)
 ICON_SCALABLE      := $(PACKAGING_LINUX)/icons/hicolor/scalable/apps/$(BINARY_NAME).svg
 ICON_SYMBOLIC      := $(PACKAGING_LINUX)/icons/hicolor/symbolic/apps/$(BINARY_NAME).svg
@@ -70,7 +70,7 @@ DEST_MAN_DIR       := $(DESTDIR)$(MANDIR)/man1
 INSTALLED_FILES := \
     $(DEST_BINDIR)/$(BINARY_NAME) \
     $(DEST_APPS_DIR)/$(BINARY_NAME).desktop \
-    $(DEST_METAINFO_DIR)/com.airvzxf.bose-connect-gui.metainfo.xml \
+    $(DEST_METAINFO_DIR)/io.github.airvzxf.bose-connect-app-linux.metainfo.xml \
     $(DEST_ICON_SCAL_DIR)/$(BINARY_NAME).svg \
     $(DEST_ICON_SYM_DIR)/$(BINARY_NAME).svg \
     $(DEST_BASH_COMP_DIR)/$(BINARY_NAME) \
@@ -207,7 +207,7 @@ install: ## Install binary, .desktop, icons, bash completion, metainfo
 	@mkdir -p $(DEST_BASH_COMP_DIR)
 	install -m 0755 $(BINARY_PATH)  $(DEST_BINDIR)/$(BINARY_NAME)
 	install -m 0644 $(DESKTOP_FILE)   $(DEST_APPS_DIR)/$(BINARY_NAME).desktop
-	install -m 0644 $(METAINFO_FILE) $(DEST_METAINFO_DIR)/com.airvzxf.bose-connect-gui.metainfo.xml
+	install -m 0644 $(METAINFO_FILE) $(DEST_METAINFO_DIR)/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 	install -m 0644 $(ICON_SCALABLE) $(DEST_ICON_SCAL_DIR)/$(BINARY_NAME).svg
 	install -m 0644 $(ICON_SYMBOLIC) $(DEST_ICON_SYM_DIR)/$(BINARY_NAME).svg
 	install -m 0644 $(BASH_COMPLETION) $(DEST_BASH_COMP_DIR)/$(BINARY_NAME)

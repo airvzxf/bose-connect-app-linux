@@ -17,7 +17,7 @@
 //!
 //! - `app_icon` and `Hint::DesktopEntry(...)` name the
 //!   application id, which is what the packages install
-//!   (`com.airvzxf.bose-connect-gui.desktop` and the icon of the
+//!   (`io.github.airvzxf.bose-connect-app-linux.desktop` and the icon of the
 //!   same name). With a package installed, KDE Plasma 6 files the
 //!   notification under the application in the bell and applies
 //!   its per-application settings.

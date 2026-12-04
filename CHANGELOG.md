@@ -18,6 +18,13 @@ the project uses [Semantic Versioning](https://semver.org/).
 * Library: `BoseDevice::self_voice()` and `pairing()` read the
   self-voice level and the pairing mode.
 
+### Changed
+
+* The window's application id is now
+  `io.github.airvzxf.bose-connect-app-linux`, as are the names of its
+  desktop file, AppStream metadata and icons. A launcher pinned under
+  the old id has to be pinned again.
+
 ### Fixed
 
 * GUI: the self-voice row and the "Visible for pairing" switch show the

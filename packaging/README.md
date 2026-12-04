@@ -10,13 +10,13 @@ The Debian package and the Arch package `bose-connect-gui` install:
 * the command line tool: `/usr/bin/bose-connect-app-linux` (Debian
   only; on Arch it is the `bose-connect-cli` package)
 * launcher entry:
-  `/usr/share/applications/com.airvzxf.bose-connect-gui.desktop`
+  `/usr/share/applications/io.github.airvzxf.bose-connect-app-linux.desktop`
 * AppStream metadata:
-  `/usr/share/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml`
+  `/usr/share/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml`
 * the icon:
-  `/usr/share/icons/hicolor/scalable/apps/com.airvzxf.bose-connect-gui.svg`
+  `/usr/share/icons/hicolor/scalable/apps/io.github.airvzxf.bose-connect-app-linux.svg`
 * the symbolic icon:
-  `/usr/share/icons/hicolor/symbolic/apps/com.airvzxf.bose-connect-gui-symbolic.svg`
+  `/usr/share/icons/hicolor/symbolic/apps/io.github.airvzxf.bose-connect-app-linux-symbolic.svg`
 * tab completion for the window:
   `/usr/share/bash-completion/completions/bose-connect-gui`
 
@@ -25,7 +25,7 @@ release asset for developers; the packages do not install it.
 
 The desktop file, the metainfo and the icons live in `linux/`. The
 names matter: the window's application id and its notifications use
-`com.airvzxf.bose-connect-gui`, and KDE Plasma finds the
+`io.github.airvzxf.bose-connect-app-linux`, and KDE Plasma finds the
 notification's icon and name only through a desktop file of that
 name.
 
@@ -111,6 +111,6 @@ On each release, set `Version`, reset `Release` to 1 and add a
 
 ```bash
 appstreamcli validate --no-net \
-    packaging/linux/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml
+    packaging/linux/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 desktop-file-validate packaging/linux/desktop/bose-connect-gui.desktop
 ```

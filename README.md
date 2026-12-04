@@ -94,9 +94,9 @@ package, you can add them by hand:
 
 ```bash
 install -Dm644 packaging/linux/desktop/bose-connect-gui.desktop \
-    ~/.local/share/applications/com.airvzxf.bose-connect-gui.desktop
+    ~/.local/share/applications/io.github.airvzxf.bose-connect-app-linux.desktop
 install -Dm644 packaging/linux/icons/hicolor/scalable/apps/bose-connect-gui.svg \
-    ~/.local/share/icons/hicolor/scalable/apps/com.airvzxf.bose-connect-gui.svg
+    ~/.local/share/icons/hicolor/scalable/apps/io.github.airvzxf.bose-connect-app-linux.svg
 ```
 
 Versions up to 0.6.0 wrote `~/.local/share/icons/hicolor/index.theme`,
