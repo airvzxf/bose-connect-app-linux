@@ -765,6 +765,15 @@ PipeWire 1.6.10, WirePlumber 0.5.18):
 The speakers also lock up now and then when the phone is the source;
 a locked-up speaker has to be switched off and on.
 
+**Lock-ups right after power-on.** The White sometimes stops answering
+soon after it connects its audio to this computer, and the link drops
+20 s later ("Host is down"). It happened twice as the GUI opened its
+control connection (2026-11-05, BlueZ 5.87), and once with no control
+connection open at all (2026-12-04, BlueZ 5.88), so the GUI is not
+needed for it. Waiting is not a known fix: on 2026-12-04, six control
+connections opened 2 to 40 s after the audio connected all worked, with
+the audio idle or playing.
+
 ## Block 05: media and volume
 
 These packets were first listed by the original author, who could not
