@@ -1076,12 +1076,32 @@ immersive audio and the wind block. In the 47-byte reply, counting from
 
 | Byte | Meaning                                                              |
 | ---- | -------------------------------------------------------------------- |
+| 1–2  | name id, big-endian (see below)                                      |
 | 3    | `01` in the slots for the user's modes                               |
 | 4    | `01` once such a slot holds a mode                                   |
 | 5    | `01` when the mode is a favourite                                    |
 | 42   | noise cancelling                                                     |
 | 44   | immersive audio (`00` off, `01` still, `02` motion)                  |
 | 46   | wind block; with `01`, a noise cancelling of `03` was stored as `00` |
+
+Bytes 41, 43 and 45 are unknown: changing the name, the wind block or
+the immersive audio (off to still) in the Bose app left them as they
+were.
+
+The name id goes with the name picked from the list in the Bose app.
+Verified on a QC Ultra, firmware 1.6.7, 2026-12-04, by giving a test mode
+each name of the list (translated here: the app was in Spanish). The
+first three ids are the built-in modes:
+
+| Id   | Name      | Id   | Name    | Id   | Name  |
+| ---- | --------- | ---- | ------- | ---- | ----- |
+| `01` | Quiet     | `09` | Workout | `0e` | Relax |
+| `02` | Aware     | `0a` | Home    | `14` | Run   |
+| `22` | Immersion | `0b` | Work    | `15` | Walk  |
+| `07` | Commute   | `0c` | Music   |      |       |
+| `08` | Outdoors  | `0d` | Focus   |      |       |
+
+The write above only sent `00 00` there, the id of an empty slot.
 
 Writing the slots of the built-in modes (0–2) has not been tried; the
 library refuses it.
@@ -1098,7 +1118,7 @@ Other functions of the block:
 `1f 08` is the number of slots (10) and a big-endian bit set of the
 favourite modes: removing the star of Aware (slot 1) in the Bose app
 changed `00 07` to `00 05`. `1f 02` reads the same in the three built-in
-modes.
+modes, and did not change when a mode was added, edited or deleted.
 
 `1f 05 02 01 xx` sets "Remember my mode" (verified).
 
