@@ -65,6 +65,11 @@
     <binary>bose-connect-gui</binary>
   </provides>
   <releases>
+    <release version="0.10.0" date="2026-12-04" urgency="medium">
+      <description>
+        <p>The window creates, changes and deletes the audio modes of the QC Ultra and changes its prompt language. A command that fails says why, devices that connect or disconnect show at once, and self voice and pairing show the device's own values. Every release now comes with a Flatpak.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-02" urgency="medium">
       <description>
         <p>The volume slider shows the real volume on the device's own scale, follows the device's buttons and, when this computer plays the music, moves the desktop's volume too. A SoundLink Color II whose volume buttons cannot reach this computer gets a button that starts mpris-proxy, and the window asks before it uses a speaker joined in party mode.</p>

@@ -6,6 +6,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+## [0.10.0][] - 2026-12-04
+
 ### Added
 
 * `--save-mode` creates or changes a custom audio mode on the QC Ultra
@@ -17,7 +19,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   Ultra. In the library: `set_language_keep_prompts()`.
 * Library: `BoseDevice::self_voice()` and `pairing()` read the
   self-voice level and the pairing mode.
-
+* GUI: the overview page lists the QC Ultra's audio modes, switches
+  between them, and creates, changes and deletes the user's own.
+* GUI: a command that fails shows a message with the reason.
 * Each release has a Flatpak bundle of the window
   (`bose-connect-gui-<version>-x86_64.flatpak`), for distributions
   without GTK 4.22.
@@ -31,6 +35,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+* GUI: a device that connects or disconnects, audio that starts or
+  stops, and paired or removed devices show at once instead of on the
+  next 60 s read.
+* GUI: while the window waits for the device, the settings show the
+  value the user picked, not the old one.
 * GUI: the self-voice row and the "Visible for pairing" switch show the
   device's own values instead of always "Medium" and off.
 * GUI: "Visible for pairing" is hidden on devices without support for
@@ -498,7 +507,8 @@ First Rust release: a port of the original C implementation, with the
 `bose-connect` library, the `bose-connect-app-linux` CLI and a C FFI
 (`bose_connect.h`).
 
-[Unreleased]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.6.1...v0.7.0
