@@ -69,13 +69,13 @@ linux=packaging/linux
 install -Dm755 target/release/bose-connect-gui -t %{buildroot}%{_bindir}/
 install -Dm755 target/release/bose-connect-app-linux -t %{buildroot}%{_bindir}/
 install -Dm644 ${linux}/desktop/bose-connect-gui.desktop \
-    %{buildroot}%{_datadir}/applications/com.airvzxf.bose-connect-gui.desktop
-install -Dm644 ${linux}/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml \
-    %{buildroot}%{_metainfodir}/com.airvzxf.bose-connect-gui.metainfo.xml
+    %{buildroot}%{_datadir}/applications/io.github.airvzxf.bose-connect-app-linux.desktop
+install -Dm644 ${linux}/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml \
+    %{buildroot}%{_metainfodir}/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 install -Dm644 ${linux}/icons/hicolor/scalable/apps/bose-connect-gui.svg \
-    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/com.airvzxf.bose-connect-gui.svg
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/io.github.airvzxf.bose-connect-app-linux.svg
 install -Dm644 ${linux}/icons/hicolor/symbolic/apps/bose-connect-gui.svg \
-    %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/com.airvzxf.bose-connect-gui-symbolic.svg
+    %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/io.github.airvzxf.bose-connect-app-linux-symbolic.svg
 install -Dm644 ${linux}/bash-completion/bose-connect-gui \
     %{buildroot}%{_datadir}/bash-completion/completions/bose-connect-gui
 
@@ -83,18 +83,18 @@ install -Dm644 ${linux}/bash-completion/bose-connect-gui \
 export CARGO_TARGET_DIR=target
 export CARGO_PROFILE_RELEASE_STRIP=symbols
 cargo test --frozen --release -p bose-connect -p bose-connect-gui -p bose-connect-cli
-desktop-file-validate %{buildroot}%{_datadir}/applications/com.airvzxf.bose-connect-gui.desktop
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.airvzxf.bose-connect-app-linux.desktop
 appstream-util validate-relax --nonet \
-    %{buildroot}%{_metainfodir}/com.airvzxf.bose-connect-gui.metainfo.xml
+    %{buildroot}%{_metainfodir}/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 
 %files gui
 %license LICENSE
 %doc README.md CHANGELOG.md
 %{_bindir}/bose-connect-gui
-%{_datadir}/applications/com.airvzxf.bose-connect-gui.desktop
-%{_metainfodir}/com.airvzxf.bose-connect-gui.metainfo.xml
-%{_datadir}/icons/hicolor/scalable/apps/com.airvzxf.bose-connect-gui.svg
-%{_datadir}/icons/hicolor/symbolic/apps/com.airvzxf.bose-connect-gui-symbolic.svg
+%{_datadir}/applications/io.github.airvzxf.bose-connect-app-linux.desktop
+%{_metainfodir}/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
+%{_datadir}/icons/hicolor/scalable/apps/io.github.airvzxf.bose-connect-app-linux.svg
+%{_datadir}/icons/hicolor/symbolic/apps/io.github.airvzxf.bose-connect-app-linux-symbolic.svg
 %{_datadir}/bash-completion/completions/bose-connect-gui
 
 %files cli

@@ -3,11 +3,11 @@
   AppStream / metainfo metadata for the Bose Connect for Linux GUI.
   KDE Discover, GNOME Software, and elementary AppCenter all read
   this file from
-  /usr/share/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml
+  /usr/share/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
   to populate the "About" page in their application launchers.
 -->
 <component type="desktop-application">
-  <id>com.airvzxf.bose-connect-gui</id>
+  <id>io.github.airvzxf.bose-connect-app-linux</id>
   <name>Bose Connect for Linux</name>
   <summary>Drive a Bose QuietComfort or SoundLink over RFCOMM</summary>
   <summary xml:lang="es">Controla unos audífonos Bose QuietComfort o SoundLink sobre RFCOMM</summary>
@@ -50,7 +50,10 @@
     <keyword>RFCOMM</keyword>
     <keyword>libadwaita</keyword>
   </keywords>
-  <launchable type="desktop-id">com.airvzxf.bose-connect-gui.desktop</launchable>
+  <replaces>
+    <id>com.airvzxf.bose-connect-gui</id>
+  </replaces>
+  <launchable type="desktop-id">io.github.airvzxf.bose-connect-app-linux.desktop</launchable>
   <url type="donation">https://github.com/sponsors/airvzxf</url>
   <provides>
     <binary>bose-connect-gui</binary>

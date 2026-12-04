@@ -116,7 +116,7 @@ BOSE_CONNECT_GUI_SIMULATOR=disconnected cargo run -p bose-connect-gui
 * `org.freedesktop.Notifications` via `notify-rust` — every battery
   threshold crossing emits a real `Notify` call captured by
   `dbus-monitor` (verified end-to-end on this host).
-* `com.airvzxf.bose-connect-gui` registered on the D-Bus session
+* `io.github.airvzxf.bose-connect-app-linux` registered on the D-Bus session
   bus as a `gtk::Application` (verified with `gdbus call … ListNames`).
 * `org.kde.StatusNotifierItem-<pid>-1` registered as the KDE
   Plasma tray icon, hand-rolled on `gio::DBus`. The watcher

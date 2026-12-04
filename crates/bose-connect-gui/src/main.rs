@@ -220,7 +220,7 @@ fn main() -> anyhow::Result<()> {
     });
 
     let app = adw::Application::builder()
-        .application_id("com.airvzxf.bose-connect-gui")
+        .application_id("io.github.airvzxf.bose-connect-app-linux")
         .flags(gtk::gio::ApplicationFlags::empty())
         .build();
 

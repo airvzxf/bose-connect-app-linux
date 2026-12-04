@@ -7,7 +7,7 @@
 
 /// Application id: the name of the `.desktop` file and of the
 /// icon that the packages install.
-pub const APP_ID: &str = "com.airvzxf.bose-connect-gui";
+pub const APP_ID: &str = "io.github.airvzxf.bose-connect-app-linux";
 
 /// GResource path of the full-colour application icon.
 pub const APP_ICON_RESOURCE: &str =

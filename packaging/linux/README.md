@@ -6,13 +6,13 @@ application launcher, the notifications flow, and the
 `Discover` / GNOME Software store.
 
 * `bose-connect-gui.desktop`, installed as
-  `/usr/share/applications/com.airvzxf.bose-connect-gui.desktop`.
+  `/usr/share/applications/io.github.airvzxf.bose-connect-app-linux.desktop`.
   The launcher entry: `Name`, `Exec`, `Icon`, `StartupWMClass`,
   `DBusActivatable`, and the `Actions=` list. KDE Plasma 6 reads the
   `Actions` to populate the right-click "Show / Refresh" menu in the
   launcher.
-* `com.airvzxf.bose-connect-gui.metainfo.xml`, installed as
-  `/usr/share/metainfo/com.airvzxf.bose-connect-gui.metainfo.xml`.
+* `io.github.airvzxf.bose-connect-app-linux.metainfo.xml`, installed as
+  `/usr/share/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml`.
   AppStream metadata. KDE Discover, GNOME Software, elementary
   AppCenter, and Plasma's app launcher "About" pane all read this for
   description, screenshots, version, and changelog.
@@ -28,7 +28,7 @@ application launcher, the notifications flow, and the
 # Validate the AppStream XML against the spec
 appstreamcli validate \
     --no-net \
-    packaging/linux/com.airvzxf.bose-connect-gui.metainfo.xml
+    packaging/linux/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
 
 # Validate the .desktop against the freedesktop spec
 desktop-file-validate packaging/linux/bose-connect-gui.desktop
