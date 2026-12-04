@@ -185,26 +185,32 @@ impl TrayService {
         // 2. Acquire the unique bus name. Without BUS_NAME_OWNER
         // flags, the watcher treats us as a "host" so we have
         // to follow up with a RegisterHost call too.
-        let bus_name = unique_bus_name();
+        // A Flatpak sandbox may not own `org.kde.*` names: there, the
+        // item registers under the connection's own name.
+        let sandboxed_name = crate::services::sandbox::is_flatpak()
+            .then(|| conn.unique_name())
+            .flatten();
+        let owns_name = sandboxed_name.is_none();
+        let bus_name = sandboxed_name.map_or_else(unique_bus_name, |name| name.to_string());
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<TrayCommand>();
         let snapshot_handle = Arc::new(Mutex::new(TraySnapshot::default()));
 
         let acquired = bus_name.clone();
         let lost = bus_name.clone();
-        let bus_name_id = gtk::gio::bus_own_name_on_connection(
-            &conn,
-            &bus_name,
-            gtk::gio::BusNameOwnerFlags::NONE,
-            move |_conn, _name| {
-                tracing::info!(target: "tray", "acquired bus name {acquired}");
-            },
-            move |_conn, _name| {
-                tracing::warn!(target: "tray", "lost bus name {lost}");
-            },
-        );
-        // Drop the field binding; the `bus_name_id` (a
-        // `gio::OwnerId`) keeps the registration alive.
-        let _ = bus_name_id;
+        if owns_name {
+            // The `gio::OwnerId` keeps the name until the process ends.
+            let _ = gtk::gio::bus_own_name_on_connection(
+                &conn,
+                &bus_name,
+                gtk::gio::BusNameOwnerFlags::NONE,
+                move |_conn, _name| {
+                    tracing::info!(target: "tray", "acquired bus name {acquired}");
+                },
+                move |_conn, _name| {
+                    tracing::warn!(target: "tray", "lost bus name {lost}");
+                },
+            );
+        }
 
         // 3. Parse the interface XML. `for_xml` returns a tree;
         // we extract the single interface by name. The

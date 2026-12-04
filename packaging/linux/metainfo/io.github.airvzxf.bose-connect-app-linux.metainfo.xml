@@ -54,6 +54,12 @@
     <id>com.airvzxf.bose-connect-gui</id>
   </replaces>
   <launchable type="desktop-id">io.github.airvzxf.bose-connect-app-linux.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/airvzxf/bose-connect-app-linux/main/docs/images/gui-qc-ultra.png</image>
+      <caption>Audio modes, volume and playback of the QC Ultra Headphones</caption>
+    </screenshot>
+  </screenshots>
   <url type="donation">https://github.com/sponsors/airvzxf</url>
   <provides>
     <binary>bose-connect-gui</binary>

@@ -8,6 +8,7 @@ pub mod icon;
 pub mod media_player;
 pub mod mpris;
 pub mod notifications;
+pub mod sandbox;
 pub mod state;
 pub mod tray;
 
