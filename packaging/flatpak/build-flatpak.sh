@@ -19,19 +19,20 @@ mkdir -p "$out"
 rm -rf "$out/repo"
 flatpak remote-add --user --if-not-exists flathub "$flathub"
 # Flathub sometimes answers 503 for a static delta (a prepacked download).
-# Retry without deltas: slower, but it installs the same commit.
-if ! "${builder[@]}" --user --force-clean --install-deps-from=flathub \
-    --install-deps-only --state-dir="$out/state" \
-    "$out/build" "packaging/flatpak/$id.yml"; then
-    echo "::warning::Flathub download failed, retrying without static deltas"
-    runtime="$(sed -n "s/^runtime-version: *'\(.*\)'/\1/p" "packaging/flatpak/$id.yml")"
-    install=(flatpak install --user -y --noninteractive --or-update --no-static-deltas flathub)
-    "${install[@]}" "org.gnome.Platform//$runtime" "org.gnome.Sdk//$runtime"
-    # The SDK names the branch of its extensions.
-    branch="$(flatpak info --user --show-metadata "org.gnome.Sdk//$runtime" |
-        sed -n '/^\[Extension org.freedesktop.Sdk.Extension\]/,/^\[/s/^version *= *//p')"
-    "${install[@]}" "org.freedesktop.Sdk.Extension.rust-stable//$branch"
-fi
+# Without deltas it is slower, but it installs the same commit.
+install() {
+    local flags=(--user -y --noninteractive --or-update)
+    flatpak install "${flags[@]}" flathub "$1" && return
+    echo "::warning::$1: download failed, retrying without static deltas"
+    flatpak install "${flags[@]}" --no-static-deltas flathub "$1"
+}
+runtime="$(sed -n "s/^runtime-version: *'\(.*\)'/\1/p" "packaging/flatpak/$id.yml")"
+install "org.gnome.Platform//$runtime"
+install "org.gnome.Sdk//$runtime"
+# The SDK names the branch of its extensions.
+branch="$(flatpak info --user --show-metadata "org.gnome.Sdk//$runtime" |
+    sed -n '/^\[Extension org.freedesktop.Sdk.Extension\]/,/^\[/s/^version *= *//p')"
+install "org.freedesktop.Sdk.Extension.rust-stable//$branch"
 "${builder[@]}" --user --force-clean --install-deps-from=flathub \
     --state-dir="$out/state" --repo="$out/repo" \
     "$out/build" "packaging/flatpak/$id.yml"
