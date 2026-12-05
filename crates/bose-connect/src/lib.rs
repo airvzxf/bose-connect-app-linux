@@ -55,6 +55,7 @@ pub mod audio_state;
 pub mod connection;
 pub mod error;
 pub mod io;
+pub mod profile;
 pub mod protocol;
 pub mod types;
 pub mod util;
@@ -66,6 +67,7 @@ pub use crate::audio_state::AudioState;
 pub use crate::connection::Connection;
 pub use crate::error::{BoseError, BoseResult};
 pub use crate::io::BoseIo;
+pub use crate::profile::{Feature, Profile, Support};
 pub use crate::protocol::{
     enable_notifications, get_active_device, get_audio_mode, get_audio_mode_name,
     get_audio_mode_slot, get_audio_modes, get_auto_answer_calls, get_auto_play_pause,

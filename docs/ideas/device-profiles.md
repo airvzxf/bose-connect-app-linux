@@ -1,10 +1,9 @@
 # Idea: device profiles
 
-> **Status: idea, not a decision.** This is a sketch of a possible
-> direction, written down so it is not lost. Nothing here is
-> implemented, agreed, or validated. Before anyone (human or AI agent)
-> builds it, it needs a spike, alternatives, and review. Do not treat
-> this page as a spec.
+> **Status: spike done, the rest is an idea.** The first step exists:
+> the library's `profile` module holds the per-product feature table
+> (see "Spike findings" at the end). The rest of this page is still a
+> sketch, not a spec.
 
 ## Why think about this at all
 
@@ -147,3 +146,63 @@ implementation.
   `BoseError::DeviceError`, which is what rule 7 needs.
 * `docs/protocol.md` already records captures per device and firmware:
   the evidence rule 6 asks for.
+
+## Spike findings
+
+The spike moved the 14 `has_*` predicates of `protocol.rs` into one
+table, `crates/bose-connect/src/profile.rs`, without changing who gets
+a feature: `tests/capability_matrix.rs` pins every predicate against
+every known product and a few unknown ids, before and after the move.
+
+What exists now:
+
+* `Feature`: one variant per `has_*` predicate.
+* `Support`: `Supported`, `Unsupported`, `Unknown` (rule 4).
+* `Profile`: product id, name, the features verified on hardware and
+  the shortcut event byte, the only parameter that moved so far.
+* `lookup(id)`, `support(id, feature)` and `is_supported(id, feature)`.
+  An unknown product gets `Unknown` for everything (rule 5).
+* The `has_*` predicates are `is_supported(id, Feature::…)`, so
+  `Unknown` still counts as no, as before. Only three entries are
+  `Unsupported`, each with a capture behind it: self voice on the
+  SoundLink Color II, the `01 06` noise cancelling on the NC 700 and
+  the battery prompt on the QC45. The rest of what the predicates
+  denied is now `Unknown`.
+
+Answers to the open questions:
+
+* **Where the catalogue lives.** Rust code, compiled in. It is small
+  (7 products), every entry needs a capture and a review anyway, and a
+  data file would add a parser and a format to keep stable. A file
+  users can extend can come later if people ask for it.
+* **Firmware ranges.** Not needed for this step. Each profile notes,
+  in a comment, the firmware it was verified on; a range can be added
+  when two versions of one product are seen to behave differently.
+* **Identify before the first command.** The channel cannot come from
+  the profile: the connection is opened before the id is known.
+  `Connection::open` already tries 8, then 2, then 1, which covers
+  every product tested so far, so the profile does not need a channel.
+  Identifying costs one request (`00 03 01 00`) on the open connection;
+  the GUI already does it first in every snapshot.
+* **Connection quirks in the CLI.** The CLI opens one connection per
+  run and reads the id only when a command needs it. The SoundLink
+  Color II limit (off after the 9th connection) is a reason to batch
+  requests, not to change the CLI: one run is one connection. The quirk
+  belongs in the profile as data for clients that reconnect, such as
+  the GUI.
+* **Probing unknown features.** Not by default: a probe costs a
+  request and can upset a fragile device. An explicit command could do
+  it and print the result as evidence for a profile.
+* **C API.** The C API exposes only `bose_connect_has_noise_cancelling`
+  today. A later step can add `bose_connect_feature_support(id,
+  feature)` returning the three states as an integer.
+
+Still scattered, for later steps:
+
+* Media keys: `Pause` and `PauseOnly` are refused on the QC Ultra and
+  the QC45; the CLI and the GUI use `has_audio_modes` as the test.
+* Audio-mode slots: the QC Ultra answers 10, the QC45 4; the GUI
+  reads all 10.
+* Volume notifications: the GUI turns them on only for the QC Ultra
+  and the NC 700, by product id.
+* The GUI's local media player is only for the SoundLink Color II.
