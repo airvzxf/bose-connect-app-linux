@@ -197,12 +197,16 @@ Answers to the open questions:
   today. A later step can add `bose_connect_feature_support(id,
   feature)` returning the three states as an integer.
 
-Still scattered, for later steps:
+The next step moved the differences that were still scattered:
 
-* Media keys: `Pause` and `PauseOnly` are refused on the QC Ultra and
-  the QC45; the CLI and the GUI use `has_audio_modes` as the test.
-* Audio-mode slots: the QC Ultra answers 10, the QC45 4; the GUI
-  reads all 10.
-* Volume notifications: the GUI turns them on only for the QC Ultra
-  and the NC 700, by product id.
-* The GUI's local media player is only for the SoundLink Color II.
+* Media keys: `Feature::PauseKey` is `Unsupported` on the QC Ultra and
+  the QC45, so the CLI and the GUI refuse `Pause` and `PauseOnly`
+  there (`is_unsupported`). They used `has_audio_modes` as the test
+  before. An unknown product is not refused, as before.
+* Audio-mode slots: `audio_mode_slots` is 10 on the QC Ultra and 4 on
+  the QC45; `profile::audio_mode_slots(id)` falls back to
+  `MAX_AUDIO_MODES`.
+* Quirks, read with `profile::quirk(id, |p| p.…)`:
+  `volume_subscription` (QC Ultra, NC 700), `avrcp_player` (the GUI's
+  local media player, SoundLink Color II) and `speaker` (the GUI's
+  speaker icon, SoundLink Color II).

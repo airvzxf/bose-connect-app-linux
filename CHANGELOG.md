@@ -19,6 +19,13 @@ the project uses [Semantic Versioning](https://semver.org/).
   three states (`Supported`, `Unsupported`, `Unknown`), with `lookup()`,
   `support()` and `is_supported()`. The `has_*` predicates now read it
   and answer as before.
+* The profile also holds the other per-product differences: the
+  `PauseKey` feature (refused where it is `Unsupported`: QC Ultra and
+  QC45), the number of audio-mode slots, and the quirks `speaker`,
+  `avrcp_player` and `volume_subscription`, with `is_unsupported()`,
+  `audio_mode_slots()` and `quirk()`. The CLI and the GUI read them
+  instead of checking product ids or `has_audio_modes`; behaviour is
+  unchanged.
 
 ### Fixed
 
