@@ -335,7 +335,13 @@ one nobody has tested on it yet, with a message that says which. Pass
 `--experimental` to try an untested one anyway: a setter warns and
 sends it, and `--device-status` also reads the untested settings and
 marks them `(experimental)`. A read the device does not answer takes a
-few seconds. If it works (or fails) on your device, please open an
+few seconds.
+
+The GUI does the same with "Experimental features" in its menu, off by
+default: the untested features then appear in an "Experimental" group
+(party mode and audio modes in their own group, marked
+"(experimental)"), and the features the device is known not to have
+stay hidden. If it works (or fails) on your device, please open an
 issue with the output and the firmware version, so the next release
 can know it.
 

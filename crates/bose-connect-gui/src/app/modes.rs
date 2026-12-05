@@ -24,9 +24,13 @@ const IMMERSIVE: [ImmersiveAudio; 3] = [
 
 /// The "Audio modes" group; `None` for devices without custom modes.
 pub fn modes_group(model: &AppModel, sender: &flume::Sender<AppMsg>) -> Option<gtk::Widget> {
-    let modes = model.shown_snapshot()?.audio_modes.as_ref()?;
+    let snapshot = model.shown_snapshot()?;
+    let modes = snapshot.audio_modes.as_ref()?;
     let group = adw::PreferencesGroup::new();
-    group.set_title(&t!("group-modes"));
+    group.set_title(&crate::app::widgets::group_title(
+        t!("group-modes"),
+        snapshot.capabilities.audio_modes,
+    ));
 
     let new = Button::from_icon_name("list-add-symbolic");
     new.add_css_class("flat");

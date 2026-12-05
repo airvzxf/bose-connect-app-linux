@@ -281,6 +281,7 @@ fn activate(
     }
 
     let mut model = AppModel::new(_service.clone());
+    _service.set_experimental(model.persisted.experimental);
     model.simulator = cli.simulator.is_some();
     match _service.known_devices() {
         Ok(devices) => model.host_devices = Some(devices),
@@ -853,6 +854,22 @@ fn activate(
     });
     window.add_action(&act_about);
 
+    // A check box in the app menu.
+    let act_experimental = gtk::gio::SimpleAction::new_stateful(
+        "experimental",
+        None,
+        &model_holder.borrow().persisted.experimental.to_variant(),
+    );
+    let tx_experimental = tx.clone();
+    act_experimental.connect_change_state(move |action, state| {
+        let Some(on) = state.and_then(bool::from_variant) else {
+            return;
+        };
+        action.set_state(&on.to_variant());
+        let _ = tx_experimental.send(AppMsg::SetExperimental(on));
+    });
+    window.add_action(&act_experimental);
+
     let act_quit = gtk::gio::SimpleAction::new("quit", None);
     let app_quit = application.clone();
     act_quit.connect_activate(move |_, _| {
@@ -1323,6 +1340,15 @@ fn call_service(service: &Arc<dyn DeviceService>, msg: &AppMsg, quiet_mode: bool
             audio: service.audio_state(),
         },
         M::Refresh => snap(service.refresh()),
+        M::SetExperimental(on) => {
+            service.set_experimental(*on);
+            // Read the features it shows or hides, when connected.
+            if service.is_open() {
+                snap(service.refresh())
+            } else {
+                Outcome::None
+            }
+        }
         M::SetNoiseCancelling(level) => snap(service.set_noise_cancelling(*level)),
         M::SetAutoOff(min) => snap(service.set_auto_off(*min)),
         M::SetLanguage {
@@ -1491,6 +1517,24 @@ fn apply(model: &mut AppModel, msg: AppMsg, outcome: Outcome) {
             }
             Err(e) => model.log_error(format!("refresh: {e}")),
         },
+        M::SetExperimental(on) => {
+            model.persisted.experimental = on;
+            model.persisted.save();
+            model.log_info(format!(
+                "experimental features {}",
+                if on { "on" } else { "off" }
+            ));
+            match outcome {
+                Outcome::None => {}
+                outcome => match outcome.snapshot() {
+                    Ok(snap) if model.connection == ConnectionState::Connected => {
+                        model.snapshot = Some(snap);
+                    }
+                    Ok(_) => {}
+                    Err(e) => model.log_error(format!("refresh: {e}")),
+                },
+            }
+        }
         M::SetNoiseCancelling(_) => match outcome.snapshot() {
             Ok(snap) => {
                 model.log_success("set noise cancelling");

@@ -226,3 +226,19 @@ The CLI then used the three states:
   now have one, so an unknown product needs `--experimental` for them.
 * `Feature::name()` and `profile::product_name()` give the messages
   their words.
+
+The GUI then used them too:
+
+* "Experimental features", a check box in the app menu, off by default,
+  saved in `state.json`.
+* Each feature the window shows (noise cancelling, self voice, the
+  pairing switch, party mode, audio modes) is `Hidden`, `Shown` or
+  `Experimental`. `Unknown` is `Experimental` with the preference on,
+  `Hidden` otherwise; `Unsupported` is always `Hidden`.
+* Experimental rows go to an "Experimental" group with an explanation;
+  the party-mode and audio-mode groups keep their place, with
+  "(experimental)" in their title.
+* The service reads an experimental setting on every snapshot; a late
+  reply leaves it empty instead of counting as a lost connection.
+* The list of speakers to join in party mode still offers only the
+  products where party mode was tested.

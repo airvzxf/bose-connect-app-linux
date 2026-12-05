@@ -17,6 +17,7 @@ use gtk::prelude::*;
 use gtk::{glib, Box as GtkBox, Button, Image, Label, Orientation, StringList};
 
 use crate::app::model::{AppModel, AppMsg, ConnectionState, Page};
+use crate::services::device::Availability;
 use crate::t;
 
 // ---------------------------------------------------------------------------
@@ -416,6 +417,7 @@ pub fn build_app_menu(_sender: &flume::Sender<AppMsg>) -> gtk::gio::Menu {
     let section = gtk::gio::Menu::new();
     section.append(Some(&t!("menu-refresh")), Some("win.refresh"));
     section.append(Some(&t!("menu-mybose")), Some("win.mybose"));
+    section.append(Some(&t!("menu-experimental")), Some("win.experimental"));
     section.append(Some(&t!("menu-about")), Some("win.about"));
     section.append(Some(&t!("menu-quit")), Some("win.quit"));
     menu.append_section(None, &section);
@@ -998,85 +1000,25 @@ impl OverviewPage {
         }
 
         let cap = model.capabilities();
+        // Features nobody has tested on this product, shown because
+        // the "experimental features" preference is on.
+        let experimental_group = adw::PreferencesGroup::new();
+        experimental_group.set_title(&t!("group-experimental"));
+        experimental_group.set_description(Some(&t!("experimental-description")));
 
         // 3. Control del Auricular (Headset controls)
-        if cap.noise_cancelling || cap.self_voice {
-            let headset_group = adw::PreferencesGroup::new();
-            headset_group.set_title(&t!("group-headset"));
-
-            if cap.noise_cancelling {
-                let anc_row = adw::ActionRow::new();
-                anc_row.set_title(&t!("anc-title"));
-                anc_row.set_subtitle(&t!("anc-subtitle"));
-                anc_row.add_prefix(&Image::from_icon_name("audio-volume-muted-symbolic"));
-
-                let current_nc = match model.shown_snapshot().map(|s| s.status.level) {
-                    Some(bose_connect::NoiseCancelling::High) => "high",
-                    Some(bose_connect::NoiseCancelling::Low) => "low",
-                    _ => "off",
-                };
-                let s_nc = sender.clone();
-                let seg = segmented_control(
-                    &[
-                        ("off", &t!("level-off")),
-                        ("low", &t!("level-low")),
-                        ("high", &t!("level-high")),
-                    ],
-                    current_nc,
-                    move |v| match v {
-                        "off" => s_nc.send_app(AppMsg::SetNoiseCancelling(
-                            bose_connect::NoiseCancelling::Off,
-                        )),
-                        "low" => s_nc.send_app(AppMsg::SetNoiseCancelling(
-                            bose_connect::NoiseCancelling::Low,
-                        )),
-                        "high" => s_nc.send_app(AppMsg::SetNoiseCancelling(
-                            bose_connect::NoiseCancelling::High,
-                        )),
-                        _ => {}
-                    },
-                );
-                anc_row.add_suffix(&seg);
-                headset_group.add(&anc_row);
-            }
-
-            if cap.self_voice {
-                let sv_row = adw::ComboRow::new();
-                sv_row.set_title(&t!("self-voice-title"));
-                sv_row.set_subtitle(&t!("self-voice-subtitle"));
-                sv_row.add_prefix(&Image::from_icon_name("audio-input-microphone-symbolic"));
-                let sv_strings = StringList::new(&[
-                    &t!("level-off"),
-                    &t!("level-low"),
-                    &t!("level-medium"),
-                    &t!("level-high"),
-                ]);
-                sv_row.set_model(Some(&sv_strings));
-
-                // Nothing is selected when the device did not say.
-                let level = model.shown_snapshot().and_then(|s| s.self_voice);
-                sv_row.set_selected(match level {
-                    Some(bose_connect::SelfVoice::Off) => 0,
-                    Some(bose_connect::SelfVoice::Low) => 1,
-                    Some(bose_connect::SelfVoice::Medium) => 2,
-                    Some(bose_connect::SelfVoice::High) => 3,
-                    None => gtk::INVALID_LIST_POSITION,
-                });
-
-                let s_sv = sender.clone();
-                sv_row.connect_selected_notify(move |r| {
-                    let level = match r.selected() {
-                        0 => bose_connect::SelfVoice::Off,
-                        1 => bose_connect::SelfVoice::Low,
-                        2 => bose_connect::SelfVoice::Medium,
-                        3 => bose_connect::SelfVoice::High,
-                        _ => return,
-                    };
-                    s_sv.send_app(AppMsg::SetSelfVoice(level));
-                });
-                headset_group.add(&sv_row);
-            }
-
+        let headset_group = adw::PreferencesGroup::new();
+        headset_group.set_title(&t!("group-headset"));
+        let nc = place_row(
+            cap.noise_cancelling,
+            &headset_group,
+            &experimental_group,
+            || noise_cancelling_row(model, sender),
+        );
+        let sv = place_row(cap.self_voice, &headset_group, &experimental_group, || {
+            self_voice_row(model, sender)
+        });
+        if nc || sv {
             page.append(&headset_group);
         }
 
@@ -1192,20 +1134,9 @@ impl OverviewPage {
         let mp_group = adw::PreferencesGroup::new();
         mp_group.set_title(&t!("group-multipoint"));
 
-        if cap.pairing_toggle {
-            let pair_row = adw::SwitchRow::new();
-            pair_row.set_title(&t!("pairing-title"));
-            pair_row.set_subtitle(&t!("pairing-subtitle"));
-            pair_row.add_prefix(&Image::from_icon_name(
-                "preferences-system-bluetooth-symbolic",
-            ));
-            pair_row.set_active(model.shown_snapshot().and_then(|s| s.pairing) == Some(true));
-            let s_pair = sender.clone();
-            pair_row.connect_active_notify(move |r| {
-                s_pair.send_app(AppMsg::SetPairing(r.is_active()));
-            });
-            mp_group.add(&pair_row);
-        }
+        place_row(cap.pairing_toggle, &mp_group, &experimental_group, || {
+            pairing_row(model, sender)
+        });
 
         let devices = model
             .snapshot
@@ -1321,6 +1252,10 @@ impl OverviewPage {
         }
         page.append(&mp_group);
 
+        if cap.has_experimental_group() {
+            page.append(&experimental_group);
+        }
+
         // 7. Información del Dispositivo
         let info_group = adw::PreferencesGroup::new();
         info_group.set_title(&t!("group-info"));
@@ -1432,6 +1367,127 @@ impl OverviewPage {
 
         page.upcast::<gtk::Widget>()
     }
+}
+
+/// Add the row of a feature to `group` when it was tested on the
+/// product, or to `experimental` when it is shown only because the
+/// "experimental features" preference is on. `true` when it went to
+/// `group`.
+fn place_row<W: IsA<gtk::Widget>>(
+    availability: Availability,
+    group: &adw::PreferencesGroup,
+    experimental: &adw::PreferencesGroup,
+    build: impl FnOnce() -> W,
+) -> bool {
+    match availability {
+        Availability::Hidden => false,
+        Availability::Shown => {
+            group.add(&build());
+            true
+        }
+        Availability::Experimental => {
+            experimental.add(&build());
+            false
+        }
+    }
+}
+
+/// The title of a group with features nobody has tested on the
+/// product.
+pub fn group_title(title: String, availability: Availability) -> String {
+    if availability == Availability::Experimental {
+        t!("experimental-title", title = title)
+    } else {
+        title
+    }
+}
+
+fn noise_cancelling_row(model: &AppModel, sender: &flume::Sender<AppMsg>) -> adw::ActionRow {
+    let anc_row = adw::ActionRow::new();
+    anc_row.set_title(&t!("anc-title"));
+    anc_row.set_subtitle(&t!("anc-subtitle"));
+    anc_row.add_prefix(&Image::from_icon_name("audio-volume-muted-symbolic"));
+
+    let current_nc = match model.shown_snapshot().map(|s| s.status.level) {
+        Some(bose_connect::NoiseCancelling::High) => "high",
+        Some(bose_connect::NoiseCancelling::Low) => "low",
+        _ => "off",
+    };
+    let s_nc = sender.clone();
+    let seg = segmented_control(
+        &[
+            ("off", &t!("level-off")),
+            ("low", &t!("level-low")),
+            ("high", &t!("level-high")),
+        ],
+        current_nc,
+        move |v| match v {
+            "off" => s_nc.send_app(AppMsg::SetNoiseCancelling(
+                bose_connect::NoiseCancelling::Off,
+            )),
+            "low" => s_nc.send_app(AppMsg::SetNoiseCancelling(
+                bose_connect::NoiseCancelling::Low,
+            )),
+            "high" => s_nc.send_app(AppMsg::SetNoiseCancelling(
+                bose_connect::NoiseCancelling::High,
+            )),
+            _ => {}
+        },
+    );
+    anc_row.add_suffix(&seg);
+    anc_row
+}
+
+fn self_voice_row(model: &AppModel, sender: &flume::Sender<AppMsg>) -> adw::ComboRow {
+    let sv_row = adw::ComboRow::new();
+    sv_row.set_title(&t!("self-voice-title"));
+    sv_row.set_subtitle(&t!("self-voice-subtitle"));
+    sv_row.add_prefix(&Image::from_icon_name("audio-input-microphone-symbolic"));
+    let sv_strings = StringList::new(&[
+        &t!("level-off"),
+        &t!("level-low"),
+        &t!("level-medium"),
+        &t!("level-high"),
+    ]);
+    sv_row.set_model(Some(&sv_strings));
+
+    // Nothing is selected when the device did not say.
+    let level = model.shown_snapshot().and_then(|s| s.self_voice);
+    sv_row.set_selected(match level {
+        Some(bose_connect::SelfVoice::Off) => 0,
+        Some(bose_connect::SelfVoice::Low) => 1,
+        Some(bose_connect::SelfVoice::Medium) => 2,
+        Some(bose_connect::SelfVoice::High) => 3,
+        None => gtk::INVALID_LIST_POSITION,
+    });
+
+    let s_sv = sender.clone();
+    sv_row.connect_selected_notify(move |r| {
+        let level = match r.selected() {
+            0 => bose_connect::SelfVoice::Off,
+            1 => bose_connect::SelfVoice::Low,
+            2 => bose_connect::SelfVoice::Medium,
+            3 => bose_connect::SelfVoice::High,
+            _ => return,
+        };
+        s_sv.send_app(AppMsg::SetSelfVoice(level));
+    });
+    sv_row
+}
+
+fn pairing_row(model: &AppModel, sender: &flume::Sender<AppMsg>) -> adw::SwitchRow {
+    let pair_row = adw::SwitchRow::new();
+    pair_row.set_title(&t!("pairing-title"));
+    pair_row.set_subtitle(&t!("pairing-subtitle"));
+    pair_row.add_prefix(&Image::from_icon_name(
+        "preferences-system-bluetooth-symbolic",
+    ));
+    pair_row.set_active(model.shown_snapshot().and_then(|s| s.pairing) == Some(true));
+    let s_pair = sender.clone();
+    pair_row.connect_active_notify(move |r| {
+        s_pair.send_app(AppMsg::SetPairing(r.is_active()));
+    });
+    pair_row
 }
 
 // ---------------------------------------------------------------------------

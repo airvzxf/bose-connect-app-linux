@@ -16,7 +16,7 @@ use bose_connect::{AudioState, BdAddr, DeviceStatus, PartyMode};
 use gtk::{glib, Box as GtkBox, Button, Image, Label, Orientation, StringList};
 
 use crate::app::model::{AppModel, AppMsg};
-use crate::app::widgets::{format_address, segmented_control, SenderExt};
+use crate::app::widgets::{format_address, group_title, segmented_control, SenderExt};
 use crate::services::audio::{audio_quiet, watch_audio, PARTY_SAMPLE_RATE, QUIET_BEFORE_JOIN};
 use crate::t;
 
@@ -206,7 +206,8 @@ pub fn use_device(
 /// The "Party mode" group; `None` for devices without party mode.
 pub fn party_group(model: &AppModel, sender: &flume::Sender<AppMsg>) -> Option<gtk::Widget> {
     let snapshot = model.snapshot.as_ref()?;
-    if !bose_connect::has_party_mode(snapshot.device_id) {
+    let availability = snapshot.capabilities.party_mode;
+    if !availability.is_shown() {
         return None;
     }
     if !model.simulator {
@@ -214,7 +215,7 @@ pub fn party_group(model: &AppModel, sender: &flume::Sender<AppMsg>) -> Option<g
         watch_audio(&format_address(snapshot.address));
     }
     let group = adw::PreferencesGroup::new();
-    group.set_title(&t!("group-party"));
+    group.set_title(&group_title(t!("group-party"), availability));
     group.set_description(Some(&t!("party-description")));
 
     let peer = joined_peer(model);

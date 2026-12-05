@@ -28,6 +28,9 @@ pub struct PersistedState {
     /// which one to unlink (the speaker does not report it).
     #[serde(default)]
     pub party_peer: Option<String>,
+    /// Show the features nobody has tested on the device.
+    #[serde(default)]
+    pub experimental: bool,
 }
 
 impl PersistedState {

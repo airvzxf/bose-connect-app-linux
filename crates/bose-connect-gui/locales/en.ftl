@@ -14,6 +14,7 @@ header-theme = Switch between light and dark
 header-menu = Main menu
 menu-refresh = Refresh
 menu-mybose = My Bose devices
+menu-experimental = Experimental features
 menu-about = About Bose Connect
 menu-quit = Quit
 about-comments =
@@ -94,6 +95,9 @@ avrcp-player-enable-body = This starts BlueZ's mpris-proxy user service now and 
 
 ## Headset controls
 
+group-experimental = Experimental
+experimental-description = Nobody has tested these features on this product yet. They may do nothing, or the device may refuse them. Turn them off in the menu.
+experimental-title = { $title } (experimental)
 group-headset = Headset controls
 anc-title = Active noise cancelling (ANC)
 anc-subtitle = How much outside sound is attenuated
