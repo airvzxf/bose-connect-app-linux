@@ -28,8 +28,6 @@ history; the captures behind each protocol item are in
 
 ## QA
 
-- [ ] Cargo-fuzz harnesses for `parse_hex_packet` and
-      `parse_bdaddr` (the public-input parsers).
 - [ ] Coverage reporting (cargo-llvm-cov) on the protocol module.
 
 ## Ideas (not decisions)

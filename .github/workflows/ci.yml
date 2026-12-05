@@ -143,6 +143,23 @@ jobs:
       - run: cargo +1.85 test -p bose-connect --all-targets --locked
       - run: cargo +1.89 check -p bose-connect-cli --all-targets --locked
 
+  fuzz:
+    name: 'T2 · fuzz the input parsers (nightly, 60 s each)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Not a required check: cargo-fuzz needs nightly, which may break
+    # on its own. The crate in `fuzz/` has its own workspace, so the
+    # stable jobs above never build it.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: nightly
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - run: cargo fuzz build
+      - run: cargo fuzz run parse_hex_packet -- -max_total_time=60
+      - run: cargo fuzz run parse_bdaddr -- -max_total_time=60
+
   deb:
     name: 'T2 · Debian package (Ubuntu 26.04)'
     runs-on: ubuntu-latest

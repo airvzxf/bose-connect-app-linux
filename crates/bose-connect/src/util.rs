@@ -5,6 +5,7 @@
 //! byte, copy printable bytes into a fixed-size buffer with NUL
 //! terminator). Anything beyond that lives in std or the caller.
 
+use crate::error::{BoseError, BoseResult};
 use crate::types::BdAddr;
 
 /// Decode two ASCII hex chars (`"0f"`, `"FF"`, `"ab"`) into one
@@ -56,6 +57,32 @@ pub fn bdaddr_zero(ba: &mut BdAddr) {
 pub fn byte_to_hex(dest: &mut [u8; 2], byte: u8) {
     dest[0] = HEX[(byte >> 4) as usize];
     dest[1] = HEX[(byte & 0x0f) as usize];
+}
+
+/// Decode a packet written as hex text (`"0005010000"`, upper or lower
+/// case, no separators) into its bytes. Leading and trailing whitespace
+/// is ignored. Returns [`BoseError::InvalidArgument`] if the length is
+/// odd or a character is not a hex digit.
+pub fn parse_hex_packet(s: &str) -> BoseResult<Vec<u8>> {
+    let s = s.trim();
+    if s.len() % 2 != 0 {
+        return Err(BoseError::InvalidArgument(format!(
+            "hex packet length {} is odd",
+            s.len()
+        )));
+    }
+    s.as_bytes()
+        .chunks_exact(2)
+        .enumerate()
+        .map(|(n, pair)| {
+            str_to_byte(&[pair[0], pair[1]]).ok_or_else(|| {
+                BoseError::InvalidArgument(format!(
+                    "hex packet contains non-hex characters near position {}",
+                    n * 2
+                ))
+            })
+        })
+        .collect()
 }
 
 const HEX: &[u8; 16] = b"0123456789ABCDEF";
@@ -141,6 +168,24 @@ mod tests {
         assert_eq!(&out, b"FF");
     }
 
+    #[test]
+    fn parse_hex_packet_decodes_and_trims() {
+        assert_eq!(
+            parse_hex_packet(" 0005010aFf\n").unwrap(),
+            [0x00, 0x05, 0x01, 0x0a, 0xff]
+        );
+        assert_eq!(parse_hex_packet("").unwrap(), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn parse_hex_packet_rejects_bad_input() {
+        assert!(parse_hex_packet("000").is_err());
+        assert!(parse_hex_packet("00 01").is_err());
+        assert!(parse_hex_packet("0g").is_err());
+        // Four bytes of UTF-8, even length, none of them hex.
+        assert!(parse_hex_packet("\u{e9}\u{e9}").is_err());
+    }
+
     mod properties {
         use super::*;
         use proptest::prelude::*;
@@ -166,6 +211,30 @@ mod tests {
                     .filter(|s| s.bytes().all(|c| c.is_ascii_hexdigit()))
                     .and_then(|s| u8::from_str_radix(s, 16).ok());
                 prop_assert_eq!(str_to_byte(&pair), expected);
+            }
+
+            /// `parse_hex_packet` reads back any packet written as hex,
+            /// in either case and with surrounding whitespace.
+            #[test]
+            fn parse_hex_packet_round_trip(
+                packet in proptest::collection::vec(any::<u8>(), 0..64),
+                lower: bool,
+            ) {
+                let hex: String = packet
+                    .iter()
+                    .map(|b| if lower { format!("{b:02x}") } else { format!("{b:02X}") })
+                    .collect();
+                prop_assert_eq!(parse_hex_packet(&format!(" {hex}\t")).unwrap(), packet);
+            }
+
+            /// `parse_hex_packet` never panics, and accepts a string
+            /// only when its trimmed form is an even run of hex digits.
+            #[test]
+            fn parse_hex_packet_accepts_only_hex(s in "\\PC*") {
+                let trimmed = s.trim();
+                let valid = trimmed.len() % 2 == 0
+                    && trimmed.bytes().all(|c| c.is_ascii_hexdigit());
+                prop_assert_eq!(parse_hex_packet(&s).is_ok(), valid);
             }
 
             /// `str_copy` copies `from` up to its first NUL or up to

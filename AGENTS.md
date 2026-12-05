@@ -27,6 +27,18 @@ The CI uses `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1`
 (master) pinned to SHAs; do not bump without a green CI run on
 the new versions.
 
+## Fuzzing
+
+`fuzz/` holds cargo-fuzz targets for the parsers of user input,
+`util::parse_hex_packet` and `address::parse_bdaddr`. They need
+nightly, so the crate has its own workspace and stays out of the
+gauntlet; the non-blocking `fuzz` CI job runs each for 60 s.
+
+```bash
+cargo +nightly fuzz run parse_hex_packet -- -max_total_time=60
+cargo +nightly fuzz run parse_bdaddr -- -max_total_time=60
+```
+
 ## Repository layout
 
 See `README.md` for the layout diagram. The short version:
