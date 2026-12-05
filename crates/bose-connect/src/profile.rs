@@ -1,0 +1,251 @@
+//! Device profiles: what is known about each Bose product.
+//!
+//! Every command has one implementation in [`crate::protocol`]. A
+//! profile records only how a product differs from the common
+//! behaviour:
+//!
+//! * which [`Feature`]s it has, in three states ([`Support`]);
+//! * the few parameters that differ (the shortcut event byte).
+//!
+//! A product without a profile is not an error: [`support`] answers
+//! [`Support::Unknown`] for every feature. Identify a product by the
+//! id it reports ([`crate::protocol::get_device_id`]), never by its
+//! name, which the user can change.
+//!
+//! An entry is [`Support::Supported`] or [`Support::Unsupported`] only
+//! with a hardware capture behind it (see `docs/protocol.md`).
+//! Anything not listed is [`Support::Unknown`].
+//!
+//! This module is a first step (see `docs/ideas/device-profiles.md`):
+//! the `has_*` predicates of [`crate::protocol`] read it, and nothing
+//! else uses the three states yet.
+
+use crate::types::{
+    NC700_HEADPHONES, NOISE_CANCELLING_0C, NOISE_CANCELLING_14, NOISE_CANCELLING_20,
+    QC45_HEADPHONES, QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II,
+};
+
+/// Whether a product has a feature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Support {
+    /// Verified on hardware: the device answers the feature's packets.
+    Supported,
+    /// Verified on hardware: the device rejects or ignores them.
+    Unsupported,
+    /// Never tested on this product. Not the same as unsupported.
+    Unknown,
+}
+
+/// A feature that only some products have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Feature {
+    /// Noise cancelling levels of `01 06` (QC35 series).
+    NoiseCancelling,
+    /// Stepped noise cancelling of `01 05` (NC 700).
+    NoiseCancellingSteps,
+    /// Remembered step, favourites and motion auto-off (`01 0e`,
+    /// `01 0f`, `01 14`).
+    NcSettings,
+    /// Self voice (`01 0b`).
+    SelfVoice,
+    /// Named audio modes of block `1f`.
+    AudioModes,
+    /// Writable audio-mode slots (`1f 06` set, `1f 09`).
+    CustomAudioModes,
+    /// Equalizer (`01 07`).
+    Equalizer,
+    /// Battery-level prompt at power-on (last byte of `01 03`).
+    BatteryPrompt,
+    /// Immersive audio (`05 0f`).
+    ImmersiveAudio,
+    /// Automatic play and pause (`01 18`).
+    AutoPlayPause,
+    /// Automatic call answering (`01 1b`).
+    AutoAnswer,
+    /// Earcup or button shortcut (`01 09`).
+    Shortcut,
+    /// Pairing mode on and off (`04 08`).
+    PairingToggle,
+    /// Party and stereo mode with a second speaker (`04 01`, `04 0b`).
+    PartyMode,
+}
+
+/// What is known about one product.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Profile {
+    /// Product id, as [`crate::protocol::get_device_id`] reports it.
+    pub product_id: u16,
+    /// Product name, for messages only.
+    pub name: &'static str,
+    /// Features verified on hardware, supported or not. A feature not
+    /// listed is [`Support::Unknown`].
+    pub features: &'static [(Feature, Support)],
+    /// Event byte of the `01 09` shortcut, when it is not the common
+    /// `09`.
+    pub shortcut_event: Option<u8>,
+}
+
+impl Profile {
+    /// Whether this product has `feature`.
+    pub fn support(&self, feature: Feature) -> Support {
+        self.features
+            .iter()
+            .find(|(f, _)| *f == feature)
+            .map_or(Support::Unknown, |(_, s)| *s)
+    }
+}
+
+use Feature as F;
+use Support::{Supported as YES, Unsupported as NO};
+
+const QC35_FEATURES: &[(Feature, Support)] = &[
+    (F::NoiseCancelling, YES),
+    (F::SelfVoice, YES),
+    (F::PairingToggle, YES),
+];
+
+/// The known products. The evidence for each entry is in
+/// `docs/protocol.md` and in the doc comments of the `has_*`
+/// predicates of [`crate::protocol`].
+pub static PROFILES: &[Profile] = &[
+    Profile {
+        product_id: NOISE_CANCELLING_14,
+        name: "QuietComfort 35",
+        features: QC35_FEATURES,
+        shortcut_event: None,
+    },
+    Profile {
+        product_id: NOISE_CANCELLING_20,
+        name: "QuietComfort 35 II",
+        features: QC35_FEATURES,
+        shortcut_event: None,
+    },
+    Profile {
+        // Listed with noise cancelling in the original C code; no
+        // capture of it exists.
+        product_id: NOISE_CANCELLING_0C,
+        name: "Bose product 0x400c",
+        features: &[(F::NoiseCancelling, YES)],
+        shortcut_event: None,
+    },
+    Profile {
+        // Firmware 4.0.1.
+        product_id: SOUNDLINK_COLOR_II,
+        name: "SoundLink Color II",
+        features: &[
+            (F::SelfVoice, NO),
+            (F::PairingToggle, YES),
+            (F::PartyMode, YES),
+        ],
+        shortcut_event: None,
+    },
+    Profile {
+        // Firmware 1.6.7.
+        product_id: QC_ULTRA_HEADPHONES,
+        name: "QuietComfort Ultra Headphones",
+        features: &[
+            (F::SelfVoice, YES),
+            (F::AudioModes, YES),
+            (F::CustomAudioModes, YES),
+            (F::Equalizer, YES),
+            (F::BatteryPrompt, YES),
+            (F::ImmersiveAudio, YES),
+            (F::AutoPlayPause, YES),
+            (F::AutoAnswer, YES),
+            (F::Shortcut, YES),
+        ],
+        shortcut_event: None,
+    },
+    Profile {
+        // Firmware 4.0.4. Writing the battery-prompt byte is ignored.
+        product_id: QC45_HEADPHONES,
+        name: "QuietComfort 45",
+        features: &[
+            (F::SelfVoice, YES),
+            (F::AudioModes, YES),
+            (F::Equalizer, YES),
+            (F::BatteryPrompt, NO),
+            (F::Shortcut, YES),
+        ],
+        shortcut_event: None,
+    },
+    Profile {
+        // Firmware 1.8.2. `01 06` is answered with ERROR `04`.
+        product_id: NC700_HEADPHONES,
+        name: "Noise Cancelling Headphones 700",
+        features: &[
+            (F::NoiseCancelling, NO),
+            (F::NoiseCancellingSteps, YES),
+            (F::NcSettings, YES),
+            (F::SelfVoice, YES),
+            (F::Equalizer, YES),
+            (F::Shortcut, YES),
+            (F::PairingToggle, YES),
+        ],
+        shortcut_event: Some(crate::protocol::SHORTCUT_EVENT_NC700),
+    },
+];
+
+/// The profile of a product, or `None` for a product nobody has
+/// described yet.
+pub fn lookup(product_id: u16) -> Option<&'static Profile> {
+    PROFILES.iter().find(|p| p.product_id == product_id)
+}
+
+/// Whether a product has `feature`: [`Support::Unknown`] for a
+/// product without a profile.
+pub fn support(product_id: u16, feature: Feature) -> Support {
+    lookup(product_id).map_or(Support::Unknown, |p| p.support(feature))
+}
+
+/// Whether a product has `feature`, verified on hardware. Unknown
+/// counts as no.
+pub fn is_supported(product_id: u16, feature: Feature) -> bool {
+    support(product_id, feature) == Support::Supported
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn product_ids_are_unique() {
+        for (i, a) in PROFILES.iter().enumerate() {
+            for b in &PROFILES[i + 1..] {
+                assert_ne!(a.product_id, b.product_id, "{}", a.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_feature_is_listed_once_per_product() {
+        for p in PROFILES {
+            for (i, (a, _)) in p.features.iter().enumerate() {
+                assert!(
+                    p.features[i + 1..].iter().all(|(b, _)| a != b),
+                    "{} lists {a:?} twice",
+                    p.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_unknown_product_has_every_feature_unknown() {
+        assert_eq!(lookup(0x0000), None);
+        assert_eq!(support(0x0000, Feature::SelfVoice), Support::Unknown);
+    }
+
+    #[test]
+    fn an_unlisted_feature_is_unknown() {
+        assert_eq!(
+            support(QC_ULTRA_HEADPHONES, Feature::PartyMode),
+            Support::Unknown
+        );
+        assert_eq!(
+            support(SOUNDLINK_COLOR_II, Feature::SelfVoice),
+            Support::Unsupported
+        );
+    }
+}

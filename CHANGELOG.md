@@ -15,6 +15,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 * `Dockerfile` that builds the CLI and the C library without a local
   Rust toolchain: `docker build --target artifacts --output
   type=local,dest=dist .`
+* `profile` module in the library: a per-product table of features in
+  three states (`Supported`, `Unsupported`, `Unknown`), with `lookup()`,
+  `support()` and `is_supported()`. The `has_*` predicates now read it
+  and answer as before.
 
 ### Fixed
 

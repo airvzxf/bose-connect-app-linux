@@ -26,9 +26,14 @@ history; the captures behind each protocol item are in
 
 ## Ideas (not decisions)
 
-- [ ] Device profiles: spike
-      [`docs/ideas/device-profiles.md`](docs/ideas/device-profiles.md)
-      before building anything.
+- [x] Device profiles: spike
+      [`docs/ideas/device-profiles.md`](docs/ideas/device-profiles.md):
+      the `profile` module holds the feature table.
+- [ ] Device profiles: the CLI and the GUI use the three states (offer
+      unknown features as experimental, explain unsupported ones).
+- [ ] Device profiles: move the other per-product differences (media
+      keys, audio-mode slot count, volume notifications) into the
+      profile.
 
 ## Decisions
 

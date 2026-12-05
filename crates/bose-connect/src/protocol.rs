@@ -29,13 +29,13 @@ use std::time::{Duration, Instant};
 
 use crate::error::{unconfirmed, BoseError, BoseResult};
 use crate::io::BoseIo;
+use crate::profile::{self, Feature};
 use crate::types::{
     AudioModeSettings, AudioModeSlot, AutoOff, BdAddr, Device, DeviceStatus, DevicesConnected,
     EqBand, EqualizerBand, ImmersiveAudio, MediaKey, MusicStatus, NoiseCancelling,
     NoiseCancellingFavorites, NoiseCancellingSteps, Notification, Pairing, PartyMode, PlayState,
     PromptLanguage, SelfVoice, ShortcutAction, Volume, MAX_AUDIO_MODES, MAX_NAME_PACK_LEN_HELPER,
-    MAX_NUM_DEVICES, NC700_HEADPHONES, NOISE_CANCELLING_0C, NOISE_CANCELLING_14,
-    NOISE_CANCELLING_20, QC45_HEADPHONES, QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II, VP_ENABLE_BIT,
+    MAX_NUM_DEVICES, VP_ENABLE_BIT,
 };
 
 // Re-export the helper that wraps CN_BASE_PACK_LEN + MAX_NAME_LEN - 1
@@ -86,7 +86,7 @@ const SET_SHORTCUT_SEND_PREFIX: [u8; 4] = [0x01, 0x09, 0x02, 0x03];
 /// strip, touch and hold.
 const SHORTCUT_BUTTON_EVENT: [u8; 2] = [0x80, 0x09];
 /// Event byte of the NC 700's `01 09` shortcut (`80 05 <action>`).
-const SHORTCUT_EVENT_NC700: u8 = 0x05;
+pub(crate) const SHORTCUT_EVENT_NC700: u8 = 0x05;
 
 const IMMERSIVE_AUDIO: (u8, u8) = (0x05, 0x0f);
 const AUTO_PLAY_PAUSE: (u8, u8) = (0x01, 0x18);
@@ -272,10 +272,7 @@ const MAX_NAME_PACK_LEN: usize = MAX_NAME_PACK_LEN_HELPER;
 
 /// `int has_noise_cancelling(unsigned int device_id)` in `based.c`.
 pub fn has_noise_cancelling(device_id: u16) -> bool {
-    matches!(
-        device_id,
-        NOISE_CANCELLING_14 | NOISE_CANCELLING_20 | NOISE_CANCELLING_0C
-    )
+    profile::is_supported(device_id, Feature::NoiseCancelling)
 }
 
 /// `has_noise_cancelling_steps` is true for devices with the stepped
@@ -283,7 +280,7 @@ pub fn has_noise_cancelling(device_id: u16) -> bool {
 /// Headphones (`0x4024`, firmware 1.8.2), verified on hardware. There
 /// `01 06` is answered with ERROR `04` (function not supported).
 pub fn has_noise_cancelling_steps(device_id: u16) -> bool {
-    matches!(device_id, NC700_HEADPHONES)
+    profile::is_supported(device_id, Feature::NoiseCancellingSteps)
 }
 
 /// `has_nc_settings` is true for devices with the NC 700 extras: remembering
@@ -291,7 +288,7 @@ pub fn has_noise_cancelling_steps(device_id: u16) -> bool {
 /// the motion auto-off (`01 14`). The NC 700 (`0x4024`, firmware 1.8.2),
 /// verified on hardware; the others were not asked.
 pub fn has_nc_settings(device_id: u16) -> bool {
-    matches!(device_id, NC700_HEADPHONES)
+    profile::is_supported(device_id, Feature::NcSettings)
 }
 
 /// `has_self_voice` is a new predicate that does not exist in
@@ -309,14 +306,7 @@ pub fn has_nc_settings(device_id: u16) -> bool {
 /// to support self-voice, add its device ID here and the CLI's
 /// pre-flight check will start allowing the command.
 pub fn has_self_voice(device_id: u16) -> bool {
-    matches!(
-        device_id,
-        NOISE_CANCELLING_14
-            | NOISE_CANCELLING_20
-            | QC_ULTRA_HEADPHONES
-            | QC45_HEADPHONES
-            | NC700_HEADPHONES
-    )
+    profile::is_supported(device_id, Feature::SelfVoice)
 }
 
 /// `has_audio_modes` is true for devices that replace the
@@ -324,24 +314,21 @@ pub fn has_self_voice(device_id: u16) -> bool {
 /// Immersion, …) in function block `0x1f`: the QC Ultra Headphones
 /// (`0x4066`) and the QC45 (`0x4039`), both verified on hardware.
 pub fn has_audio_modes(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES | QC45_HEADPHONES)
+    profile::is_supported(device_id, Feature::AudioModes)
 }
 
 /// `has_custom_audio_modes` is true for devices whose free audio-mode
 /// slots can be written: the QC Ultra Headphones (`0x4066`), verified
 /// on hardware.
 pub fn has_custom_audio_modes(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES)
+    profile::is_supported(device_id, Feature::CustomAudioModes)
 }
 
 /// `has_equalizer` is true for devices with the `01 07` equalizer:
 /// the QC Ultra Headphones (`0x4066`) and the QC45 (`0x4039`), both
 /// verified on hardware.
 pub fn has_equalizer(device_id: u16) -> bool {
-    matches!(
-        device_id,
-        QC_ULTRA_HEADPHONES | QC45_HEADPHONES | NC700_HEADPHONES
-    )
+    profile::is_supported(device_id, Feature::Equalizer)
 }
 
 /// `has_battery_prompt` is true for devices with the battery-level
@@ -351,48 +338,43 @@ pub fn has_equalizer(device_id: u16) -> bool {
 /// byte is ignored, and its app offers the battery level only as the
 /// shortcut action.
 pub fn has_battery_prompt(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES)
+    profile::is_supported(device_id, Feature::BatteryPrompt)
 }
 
 /// `has_immersive_audio` is true for devices with the `05 0f`
 /// immersive-audio setting: the QC Ultra Headphones (`0x4066`),
 /// verified on hardware.
 pub fn has_immersive_audio(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES)
+    profile::is_supported(device_id, Feature::ImmersiveAudio)
 }
 
 /// `has_auto_play_pause` is true for devices with the `01 18`
 /// automatic play/pause: the QC Ultra Headphones (`0x4066`), verified
 /// on hardware.
 pub fn has_auto_play_pause(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES)
+    profile::is_supported(device_id, Feature::AutoPlayPause)
 }
 
 /// `has_auto_answer` is true for devices with the `01 1b` automatic
 /// call answering: the QC Ultra Headphones (`0x4066`), verified on
 /// hardware.
 pub fn has_auto_answer(device_id: u16) -> bool {
-    matches!(device_id, QC_ULTRA_HEADPHONES)
+    profile::is_supported(device_id, Feature::AutoAnswer)
 }
 
 /// `has_shortcut` is true for devices with the `01 09` earcup
 /// shortcut: the QC Ultra Headphones (`0x4066`) and the QC45
 /// (`0x4039`), both verified on hardware.
 pub fn has_shortcut(device_id: u16) -> bool {
-    matches!(
-        device_id,
-        QC_ULTRA_HEADPHONES | QC45_HEADPHONES | NC700_HEADPHONES
-    )
+    profile::is_supported(device_id, Feature::Shortcut)
 }
 
 /// The event byte of the `01 09` shortcut for a device: `05` on the NC 700
 /// (`80 05 <action>`), `09` on the QC Ultra and the QC45.
 pub fn shortcut_event(device_id: u16) -> u8 {
-    if device_id == NC700_HEADPHONES {
-        SHORTCUT_EVENT_NC700
-    } else {
-        SHORTCUT_BUTTON_EVENT[1]
-    }
+    profile::lookup(device_id)
+        .and_then(|p| p.shortcut_event)
+        .unwrap_or(SHORTCUT_BUTTON_EVENT[1])
 }
 
 /// `has_pairing_toggle` is a new predicate that does not exist
@@ -409,17 +391,14 @@ pub fn shortcut_event(device_id: u16) -> u8 {
 /// (`0x4024`, firmware 1.8.2) does not answer the write; its flag in
 /// `04 08` is read back instead (see [`set_pairing`]).
 pub fn has_pairing_toggle(device_id: u16) -> bool {
-    matches!(
-        device_id,
-        NOISE_CANCELLING_14 | NOISE_CANCELLING_20 | SOUNDLINK_COLOR_II | NC700_HEADPHONES
-    )
+    profile::is_supported(device_id, Feature::PairingToggle)
 }
 
 /// Whether the device has party and stereo mode with a second
 /// speaker of the same model ([`join_party`], [`set_party_mode`]):
 /// the SoundLink Color II (`0x400d`), verified on firmware 4.0.1.
 pub fn has_party_mode(device_id: u16) -> bool {
-    device_id == SOUNDLINK_COLOR_II
+    profile::is_supported(device_id, Feature::PartyMode)
 }
 
 /// `int send_packet(int sock, const void *send, size_t send_n,
