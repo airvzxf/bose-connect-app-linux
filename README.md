@@ -285,8 +285,20 @@ cargo build --workspace --release --locked
 
 ### Docker
 
-There is no Docker image yet (tracked in `TODO.md`). Install the
-toolchain locally.
+The `Dockerfile` builds the command line tool and the C library
+without a local Rust toolchain. The window is left out: Debian does
+not ship GTK 4.22 and libadwaita 1.9 yet.
+
+```bash
+docker build --target artifacts --output type=local,dest=dist .
+./dist/bose-connect-app-linux --help
+```
+
+`dist/` gets the same files as a GitHub Release: the
+`bose-connect-app-linux` binary, `libbose_connect.so`,
+`libbose_connect.a` and `bose_connect.h`. The binary is built on
+Debian 13 and needs glibc 2.34 or newer on the host. Podman takes the
+same command (`podman build ...`).
 
 ## CI/CD
 
