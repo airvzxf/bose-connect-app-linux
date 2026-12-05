@@ -15,17 +15,19 @@ from pathlib import Path
 DEFAULT_LIB = Path(__file__).parents[3] / "target/release/libbose_connect.so"
 
 
-class Result(ctypes.Structure):
+class Result(ctypes.Structure):  # pylint: disable=too-few-public-methods
     """BoseFfiResult: `rc` is 0 on success."""
 
     _fields_ = [("rc", ctypes.c_int32), ("message", ctypes.c_char * 512)]
 
     def check(self):
+        """Raise RuntimeError with the library's message when `rc` is not 0."""
         if self.rc != 0:
             raise RuntimeError(f"{self.message.decode()} (code {self.rc})")
 
 
 def load_library():
+    """Load libbose_connect.so and declare the C signatures it uses."""
     lib = ctypes.CDLL(os.environ.get("BOSE_CONNECT_LIB", str(DEFAULT_LIB)))
     # Declare every function: ctypes assumes `int` otherwise, which cuts
     # the 64-bit handle in half.
@@ -53,6 +55,7 @@ def load_library():
 
 
 def main():
+    """Open the device given on the command line and print what it reports."""
     if len(sys.argv) != 2:
         sys.exit("usage: device_info.py <address>")
     lib = load_library()
