@@ -143,6 +143,36 @@ jobs:
       - run: cargo +1.85 test -p bose-connect --all-targets --locked
       - run: cargo +1.89 check -p bose-connect-cli --all-targets --locked
 
+  coverage:
+    name: 'T2 · library coverage (cargo-llvm-cov)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Not a required check: it reports, it does not gate. The table
+    # (with protocol.rs) goes to the job summary and lcov.info is
+    # uploaded as an artifact; nothing is sent to an outside service.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          components: llvm-tools
+      - run: cargo install cargo-llvm-cov --version 0.9.2 --locked
+      - run: cargo llvm-cov -p bose-connect --all-targets --locked --no-report
+      - name: Write the coverage table to the job summary
+        run: |
+          {
+            echo '### Library coverage'
+            echo '```'
+            cargo llvm-cov report
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - run: cargo llvm-cov report --lcov --output-path lcov.info
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lcov-${{ github.sha }}
+          path: lcov.info
+          if-no-files-found: error
+
   fuzz:
     name: 'T2 · fuzz the input parsers (nightly, 60 s each)'
     runs-on: ubuntu-latest
