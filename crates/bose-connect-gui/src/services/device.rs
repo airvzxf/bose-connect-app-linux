@@ -11,6 +11,7 @@
 //! I/O, so it never blocks the GTK main loop.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,20 +22,62 @@ use bose_connect::types::Device as DeviceInfo;
 use bose_connect::{
     AudioModeSettings, AudioModeSlot, AutoOff as AutoOffWire, BdAddr, BoseDevice, BoseError,
     BoseResult, DeviceStatus, DeviceStatusReport, Feature, NoiseCancelling, PairedDevice,
-    PairedDevices, PartyMode, PromptLanguage, SelfVoice,
+    PairedDevices, PartyMode, PromptLanguage, SelfVoice, Support,
 };
 
 use crate::services::bluetooth::PairedBose;
 use crate::transport::{self, MockHandle};
 
+/// Whether the window shows a feature of the device, from its
+/// profile and the "experimental features" preference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Availability {
+    /// The product does not have it, or nobody has tested it and the
+    /// preference is off.
+    Hidden,
+    /// Tested on this product.
+    Shown,
+    /// Nobody has tested it on this product; shown because the
+    /// preference is on.
+    Experimental,
+}
+
+impl Availability {
+    /// The availability of `feature` on the product `device_id`.
+    pub fn of(device_id: u16, feature: Feature, experimental: bool) -> Self {
+        match bose_connect::profile::support(device_id, feature) {
+            Support::Supported => Self::Shown,
+            Support::Unknown if experimental => Self::Experimental,
+            Support::Unknown | Support::Unsupported => Self::Hidden,
+        }
+    }
+
+    /// Whether the window shows it, tested or not.
+    pub fn is_shown(self) -> bool {
+        self != Self::Hidden
+    }
+}
+
 /// Per-device capability table derived from the device id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capability {
-    pub noise_cancelling: bool,
-    pub self_voice: bool,
-    pub pairing_toggle: bool,
+    pub noise_cancelling: Availability,
+    pub self_voice: Availability,
+    pub pairing_toggle: Availability,
     /// Party and stereo mode with a second speaker (SoundLink Color II).
-    pub party_mode: bool,
+    pub party_mode: Availability,
+    /// Audio modes the user creates (QC Ultra).
+    pub audio_modes: Availability,
+}
+
+impl Capability {
+    /// Whether the "Experimental" group has rows: noise cancelling,
+    /// self voice and the pairing toggle go there when untested. Party
+    /// and audio modes keep their own groups, so they do not count.
+    pub fn has_experimental_group(&self) -> bool {
+        [self.noise_cancelling, self.self_voice, self.pairing_toggle]
+            .contains(&Availability::Experimental)
+    }
 }
 
 /// The audio modes of a device with custom ones (QC Ultra).
@@ -259,9 +302,9 @@ pub trait DeviceService: Send + Sync + 'static {
     /// when this computer is not sending it audio.
     fn restart_audio_stream(&self) -> Result<bool>;
 
-    fn capabilities(&self, device_id: u16) -> Capability {
-        capability_for(device_id)
-    }
+    /// Show and read the features nobody has tested on the device
+    /// (the "experimental features" preference).
+    fn set_experimental(&self, on: bool);
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +349,7 @@ impl MockScenario {
 pub struct MockService {
     handle: MockHandle,
     scenario: MockScenario,
+    experimental: AtomicBool,
 }
 
 impl MockService {
@@ -314,7 +358,19 @@ impl MockService {
     }
 
     pub fn with_scenario(handle: MockHandle, scenario: MockScenario) -> Self {
-        Self { handle, scenario }
+        Self {
+            handle,
+            scenario,
+            experimental: AtomicBool::new(false),
+        }
+    }
+
+    fn experimental(&self) -> bool {
+        self.experimental.load(Ordering::Relaxed)
+    }
+
+    fn capabilities(&self, device_id: u16) -> Capability {
+        capability_for(device_id, self.experimental())
     }
 
     /// Fail like a device that does not answer, in that scenario.
@@ -327,13 +383,13 @@ impl MockService {
     }
 
     fn snapshot(&self) -> DeviceSnapshot {
-        Self::snapshot_from(&self.handle.read())
+        self.snapshot_from(&self.handle.read())
     }
 
     /// Build a snapshot from a state the caller already holds; a
     /// setter holding the write guard must not call
     /// [`Self::snapshot`], which would deadlock on the read lock.
-    fn snapshot_from(state: &transport::MockState) -> DeviceSnapshot {
+    fn snapshot_from(&self, state: &transport::MockState) -> DeviceSnapshot {
         let status = transport::snapshot_report(state);
         let paired = transport::paired_devices_snapshot(state);
         let devices: Vec<DeviceInfo> = state
@@ -349,7 +405,7 @@ impl MockService {
                     .then_some((*addr, 0x400d))
             })
             .collect();
-        let capabilities = capability_for(state.device_id);
+        let capabilities = capability_for(state.device_id, self.experimental());
         DeviceSnapshot {
             address: state.address,
             name: state.name.clone(),
@@ -369,10 +425,21 @@ impl MockService {
             active_device: state.active_device,
             device_bd_addr: state.device_bd_addr,
             audio: None,
-            party_mode: bose_connect::has_party_mode(state.device_id).then_some(state.party_mode),
-            self_voice: bose_connect::has_self_voice(state.device_id).then_some(state.self_voice),
-            pairing: bose_connect::has_pairing_toggle(state.device_id).then_some(state.pairing_on),
-            audio_modes: bose_connect::has_custom_audio_modes(state.device_id)
+            party_mode: capabilities
+                .party_mode
+                .is_shown()
+                .then_some(state.party_mode),
+            self_voice: capabilities
+                .self_voice
+                .is_shown()
+                .then_some(state.self_voice),
+            pairing: capabilities
+                .pairing_toggle
+                .is_shown()
+                .then_some(state.pairing_on),
+            audio_modes: capabilities
+                .audio_modes
+                .is_shown()
                 .then(|| state.audio_modes.clone()),
             audio_rate: None,
             avrcp_player: None,
@@ -391,7 +458,7 @@ impl DeviceService for MockService {
         }
         let mut state = self.handle.write();
         state.connected = true;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn disconnect(&self) {
@@ -435,15 +502,19 @@ impl DeviceService for MockService {
         transport::validate_name(name).map_err(|e| anyhow!(e))?;
         let mut state = self.handle.write();
         state.name = name.to_string();
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_noise_cancelling(&self, level: NoiseCancelling) -> Result<DeviceSnapshot> {
         self.answer()?;
         let mut state = self.handle.write();
-        if bose_connect::has_noise_cancelling(state.device_id) {
+        if self
+            .capabilities(state.device_id)
+            .noise_cancelling
+            .is_shown()
+        {
             state.noise_cancelling = level;
-            Ok(Self::snapshot_from(&state))
+            Ok(self.snapshot_from(&state))
         } else {
             bail!("this device does not have noise cancelling");
         }
@@ -452,9 +523,9 @@ impl DeviceService for MockService {
     fn set_self_voice(&self, level: SelfVoice) -> Result<DeviceSnapshot> {
         self.answer()?;
         let mut state = self.handle.write();
-        if bose_connect::has_self_voice(state.device_id) {
+        if self.capabilities(state.device_id).self_voice.is_shown() {
             state.self_voice = level;
-            Ok(Self::snapshot_from(&state))
+            Ok(self.snapshot_from(&state))
         } else {
             bail!("this device does not support self-voice");
         }
@@ -464,7 +535,7 @@ impl DeviceService for MockService {
         self.answer()?;
         let mut state = self.handle.write();
         state.auto_off = minutes;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_language(&self, lang: PromptLanguage, voice: bool) -> Result<DeviceSnapshot> {
@@ -472,22 +543,22 @@ impl DeviceService for MockService {
         let mut state = self.handle.write();
         state.language = lang;
         state.voice_prompts_on = voice;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_voice_prompts(&self, on: bool) -> Result<DeviceSnapshot> {
         self.answer()?;
         let mut state = self.handle.write();
         state.voice_prompts_on = on;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_pairing(&self, on: bool) -> Result<DeviceSnapshot> {
         self.answer()?;
         let mut state = self.handle.write();
-        if bose_connect::has_pairing_toggle(state.device_id) {
+        if self.capabilities(state.device_id).pairing_toggle.is_shown() {
             state.pairing_on = on;
-            Ok(Self::snapshot_from(&state))
+            Ok(self.snapshot_from(&state))
         } else {
             bail!("this device does not support pairing-toggle");
         }
@@ -499,7 +570,7 @@ impl DeviceService for MockService {
         if let Some(slot) = state.paired.iter_mut().find(|(a, _, _)| *a == addr) {
             slot.2 = DeviceStatus::Connected;
         }
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn disconnect_device(&self, addr: BdAddr) -> Result<DeviceSnapshot> {
@@ -508,14 +579,14 @@ impl DeviceService for MockService {
         if let Some(slot) = state.paired.iter_mut().find(|(a, _, _)| *a == addr) {
             slot.2 = DeviceStatus::Disconnected;
         }
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn remove_device(&self, addr: BdAddr) -> Result<DeviceSnapshot> {
         self.answer()?;
         let mut state = self.handle.write();
         state.paired.retain(|(a, _, _)| *a != addr);
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_volume(&self, level: u8) -> Result<bose_connect::Volume> {
@@ -547,20 +618,20 @@ impl DeviceService for MockService {
 
     fn join_party(&self, peer: BdAddr, _source: Option<BdAddr>) -> Result<DeviceSnapshot> {
         let mut state = self.handle.write();
-        if !bose_connect::has_party_mode(state.device_id) {
+        if !self.capabilities(state.device_id).party_mode.is_shown() {
             bail!("this device does not support party mode");
         }
         if peer == state.address {
             bail!("a speaker cannot join itself");
         }
         state.party_mode = PartyMode::Party;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn leave_party(&self, _peer: BdAddr) -> Result<DeviceSnapshot> {
         let mut state = self.handle.write();
         state.party_mode = PartyMode::Off;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_party_mode(&self, mode: PartyMode) -> Result<DeviceSnapshot> {
@@ -569,7 +640,7 @@ impl DeviceService for MockService {
             bail!("join a speaker first");
         }
         state.party_mode = mode;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn set_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
@@ -579,7 +650,7 @@ impl DeviceService for MockService {
             bail!("audio mode slot {index} is free");
         }
         state.audio_modes.current = index;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn save_audio_mode(
@@ -593,7 +664,7 @@ impl DeviceService for MockService {
             .or_else(|| modes.free_slot())
             .ok_or_else(|| anyhow!(NO_FREE_SLOT))?;
         editable_slot(modes, index)?.mode = Some(mode.clone());
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn delete_audio_mode(&self, index: u8) -> Result<DeviceSnapshot> {
@@ -603,11 +674,15 @@ impl DeviceService for MockService {
             bail!(MODE_IN_USE);
         }
         editable_slot(modes, index)?.mode = None;
-        Ok(Self::snapshot_from(&state))
+        Ok(self.snapshot_from(&state))
     }
 
     fn restart_audio_stream(&self) -> Result<bool> {
         Ok(false)
+    }
+
+    fn set_experimental(&self, on: bool) {
+        self.experimental.store(on, Ordering::Relaxed);
     }
 }
 
@@ -645,6 +720,8 @@ const DEVICE_INFO_BACKOFF: Duration = Duration::from_millis(500);
 /// the GTK main thread.
 pub struct RealService {
     inner: Mutex<RealInner>,
+    /// The "experimental features" preference.
+    experimental: AtomicBool,
 }
 
 #[derive(Default)]
@@ -672,6 +749,7 @@ impl RealService {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(RealInner::default()),
+            experimental: AtomicBool::new(false),
         }
     }
 
@@ -721,6 +799,7 @@ impl RealService {
         let audio_rate = crate::services::bluetooth::audio_sample_rate(&address);
         let address = BdAddr::from_canonical(&address).unwrap_or(BdAddr::ANY);
         let mut local_source_max = None;
+        let experimental = self.experimental.load(Ordering::Relaxed);
         let snapshot = self.with_device(|dev| {
             let (device_id, _index) = dev.device_id()?;
             let status = dev.device_status()?;
@@ -747,26 +826,13 @@ impl RealService {
             let local = crate::services::bluetooth::adapter_address()
                 .as_deref()
                 .and_then(BdAddr::from_canonical);
-            let party_mode = if bose_connect::has_party_mode(device_id) {
-                optional(dev.party_mode())?
-            } else {
-                None
-            };
-            let pairing = if bose_connect::has_pairing_toggle(device_id) {
-                optional(dev.pairing())?
-            } else {
-                None
-            };
-            let self_voice = if bose_connect::has_self_voice(device_id) {
-                optional(dev.self_voice())?
-            } else {
-                None
-            };
-            let audio_modes = if bose_connect::has_custom_audio_modes(device_id) {
-                optional(read_audio_modes(dev, device_id))?
-            } else {
-                None
-            };
+            let capabilities = capability_for(device_id, experimental);
+            let party_mode = read_feature(capabilities.party_mode, || dev.party_mode())?;
+            let pairing = read_feature(capabilities.pairing_toggle, || dev.pairing())?;
+            let self_voice = read_feature(capabilities.self_voice, || dev.self_voice())?;
+            let audio_modes = read_feature(capabilities.audio_modes, || {
+                read_audio_modes(dev, device_id)
+            })?;
             let local_source = local.is_some() && active_device == local;
             local_source_max = volume.filter(|_| local_source).map(|v| v.max);
             // The profile says which products need it.
@@ -786,7 +852,7 @@ impl RealService {
                 paired,
                 devices,
                 products,
-                capabilities: capability_for(device_id),
+                capabilities,
                 volume,
                 active_device,
                 device_bd_addr,
@@ -896,12 +962,35 @@ fn read_audio_modes(dev: &mut BoseDevice, device_id: u16) -> BoseResult<AudioMod
     })
 }
 
-fn capability_for(device_id: u16) -> Capability {
+/// Read a feature the window shows. A feature nobody has tested on
+/// the product may get no answer at all: a late reply then leaves it
+/// unknown instead of failing the whole snapshot, and the next
+/// request discards whatever arrives late.
+fn read_feature<T>(
+    availability: Availability,
+    read: impl FnOnce() -> BoseResult<T>,
+) -> BoseResult<Option<T>> {
+    match availability {
+        Availability::Hidden => Ok(None),
+        Availability::Shown => optional(read()),
+        Availability::Experimental => match read() {
+            Err(e) if is_timeout_error(&e) => {
+                tracing::info!(target: "device", "experimental feature did not answer: {e}");
+                Ok(None)
+            }
+            result => optional(result),
+        },
+    }
+}
+
+fn capability_for(device_id: u16, experimental: bool) -> Capability {
+    let of = |feature| Availability::of(device_id, feature, experimental);
     Capability {
-        noise_cancelling: bose_connect::has_noise_cancelling(device_id),
-        self_voice: bose_connect::has_self_voice(device_id),
-        pairing_toggle: bose_connect::has_pairing_toggle(device_id),
-        party_mode: bose_connect::has_party_mode(device_id),
+        noise_cancelling: of(Feature::NoiseCancelling),
+        self_voice: of(Feature::SelfVoice),
+        pairing_toggle: of(Feature::PairingToggle),
+        party_mode: of(Feature::PartyMode),
+        audio_modes: of(Feature::CustomAudioModes),
     }
 }
 
@@ -1145,8 +1234,9 @@ impl DeviceService for RealService {
                 .and_then(BdAddr::from_canonical)
                 .ok_or_else(|| anyhow!("cannot read this computer's Bluetooth address"))?,
         };
+        let experimental = self.experimental.load(Ordering::Relaxed);
         self.set_and_read(|dev| {
-            require_party_mode(dev)?;
+            require_party_mode(dev, experimental)?;
             let own = retry_late(|| dev.device_bd_addr())?;
             if peer == source || own == peer {
                 // A speaker asked to connect to itself or to the
@@ -1160,15 +1250,17 @@ impl DeviceService for RealService {
     }
 
     fn leave_party(&self, peer: BdAddr) -> Result<DeviceSnapshot> {
+        let experimental = self.experimental.load(Ordering::Relaxed);
         self.set_and_read(|dev| {
-            require_party_mode(dev)?;
+            require_party_mode(dev, experimental)?;
             dev.leave_party(peer)
         })
     }
 
     fn set_party_mode(&self, mode: PartyMode) -> Result<DeviceSnapshot> {
+        let experimental = self.experimental.load(Ordering::Relaxed);
         self.set_and_read(|dev| {
-            require_party_mode(dev)?;
+            require_party_mode(dev, experimental)?;
             dev.set_party_mode(mode)
         })
     }
@@ -1181,6 +1273,10 @@ impl DeviceService for RealService {
             .clone()
             .ok_or_else(|| anyhow!("no device address; connect first"))?;
         crate::services::audio::restart_stream(&address)
+    }
+
+    fn set_experimental(&self, on: bool) {
+        self.experimental.store(on, Ordering::Relaxed);
     }
 }
 
@@ -1208,9 +1304,9 @@ fn retry_late<T>(mut get: impl FnMut() -> BoseResult<T>) -> BoseResult<T> {
 /// How many times [`retry_late`] sends a getter.
 const LATE_GETTER_ATTEMPTS: u32 = 3;
 
-fn require_party_mode(dev: &mut BoseDevice) -> BoseResult<()> {
+fn require_party_mode(dev: &mut BoseDevice, experimental: bool) -> BoseResult<()> {
     let (device_id, _) = retry_late(|| dev.device_id())?;
-    if bose_connect::has_party_mode(device_id) {
+    if Availability::of(device_id, Feature::PartyMode, experimental).is_shown() {
         Ok(())
     } else {
         Err(BoseError::InvalidArgument(
@@ -1400,5 +1496,63 @@ mod tests {
         assert_eq!(optional::<u8>(Err(BoseError::AckMismatch)).unwrap(), None);
         assert!(optional::<u8>(Err(BoseError::Closed)).is_err());
         assert_eq!(optional(Ok(7u8)).unwrap(), Some(7));
+    }
+
+    #[test]
+    fn untested_features_show_only_with_the_preference() {
+        // QC Ultra Headphones: self voice tested, party mode untested,
+        // the pause key refused.
+        let of = |feature, on| Availability::of(0x4066, feature, on);
+        assert_eq!(of(Feature::SelfVoice, false), Availability::Shown);
+        assert_eq!(of(Feature::SelfVoice, true), Availability::Shown);
+        assert_eq!(of(Feature::PartyMode, false), Availability::Hidden);
+        assert_eq!(of(Feature::PartyMode, true), Availability::Experimental);
+        assert_eq!(of(Feature::PauseKey, true), Availability::Hidden);
+        // Its untested noise cancelling fills the "Experimental" group.
+        assert!(!capability_for(0x4066, false).has_experimental_group());
+        assert!(capability_for(0x4066, true).has_experimental_group());
+        // An unknown product: everything is untested.
+        assert_eq!(
+            Availability::of(0xffff, Feature::NoiseCancelling, true),
+            Availability::Experimental
+        );
+    }
+
+    #[test]
+    fn the_preference_shows_and_reads_the_untested_features() {
+        // The simulated QC 35 II has no tested party or audio modes.
+        let svc = mock_service();
+        let before = svc.refresh().expect("refresh");
+        assert_eq!(before.capabilities.party_mode, Availability::Hidden);
+        assert!(!before.capabilities.has_experimental_group());
+        assert_eq!(before.party_mode, None);
+        assert!(svc.join_party(BdAddr::ANY, None).is_err());
+
+        svc.set_experimental(true);
+        let after = svc.refresh().expect("refresh");
+        assert_eq!(after.capabilities.party_mode, Availability::Experimental);
+        assert_eq!(after.capabilities.audio_modes, Availability::Experimental);
+        assert_eq!(after.capabilities.self_voice, Availability::Shown);
+        // Party and audio modes keep their own groups: no empty
+        // "Experimental" group.
+        assert!(!after.capabilities.has_experimental_group());
+        assert!(after.party_mode.is_some());
+        assert!(after.audio_modes.is_some());
+    }
+
+    #[test]
+    fn an_untested_feature_that_does_not_answer_is_left_unknown() {
+        use std::io::{Error, ErrorKind};
+        let late = || Err::<u8, _>(BoseError::Io(Error::from(ErrorKind::TimedOut)));
+        assert_eq!(
+            read_feature(Availability::Experimental, late).unwrap(),
+            None
+        );
+        assert!(read_feature(Availability::Shown, late).is_err());
+        assert_eq!(read_feature(Availability::Hidden, late).unwrap(), None);
+        assert!(read_feature(Availability::Experimental, || {
+            Err::<u8, _>(BoseError::Closed)
+        })
+        .is_err());
     }
 }

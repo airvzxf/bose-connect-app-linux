@@ -31,7 +31,7 @@ history; the captures behind each protocol item are in
       the `profile` module holds the feature table.
 - [x] Device profiles: the CLI uses the three states (`--experimental`
       for unknown features, a clear message for unsupported ones).
-- [ ] Device profiles: the GUI uses the three states (an "experimental"
+- [x] Device profiles: the GUI uses the three states (an "experimental"
       preference, off by default, shows unknown features in their own
       group; unsupported ones stay hidden).
 - [x] Device profiles: move the other per-product differences (media

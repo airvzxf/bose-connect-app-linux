@@ -14,6 +14,12 @@ the project uses [Semantic Versioning](https://semver.org/).
   `(experimental)`. A feature known to be missing is refused with
   `the <product> does not support <feature>`. `Feature::name()` and
   `profile::product_name()` in the library name them in messages.
+* "Experimental features" in the GUI menu, off by default: it also
+  shows and reads the features nobody has tested on the device, in an
+  "Experimental" group (party mode and audio modes keep their own
+  group, marked "(experimental)"). An untested setting that does not
+  answer is left empty instead of dropping the connection. Features
+  the device is known not to have stay hidden.
 * Library examples: `device_tour` in Rust and `device_info.py` in Python
   with `ctypes`.
 * `util::parse_hex_packet()` in the library: the parser of

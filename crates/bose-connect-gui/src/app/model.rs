@@ -18,7 +18,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::services::bluetooth::PairedBose;
-use crate::services::device::{Capability, DeviceService, DeviceSnapshot, MusicSource, NowPlaying};
+use crate::services::device::{
+    Availability, Capability, DeviceService, DeviceSnapshot, MusicSource, NowPlaying,
+};
 use crate::services::state::{PersistedState, ProfileName};
 use crate::services::tray::TrayCommand;
 
@@ -355,10 +357,11 @@ impl AppModel {
         match &self.snapshot {
             Some(s) => s.capabilities,
             None => Capability {
-                noise_cancelling: true,
-                self_voice: true,
-                pairing_toggle: true,
-                party_mode: false,
+                noise_cancelling: Availability::Shown,
+                self_voice: Availability::Shown,
+                pairing_toggle: Availability::Shown,
+                party_mode: Availability::Hidden,
+                audio_modes: Availability::Hidden,
             },
         }
     }
@@ -393,6 +396,9 @@ pub enum AppMsg {
 
     /// Manual refresh — re-issues every get_* on the device.
     Refresh,
+    /// Show the features nobody has tested on the device, and read
+    /// them (the "experimental features" preference).
+    SetExperimental(bool),
     Refreshed(DeviceSnapshot),
     RefreshFailed(String),
 

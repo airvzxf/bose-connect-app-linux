@@ -13,6 +13,7 @@ header-theme = Cambiar tema claro / oscuro
 header-menu = Menú principal
 menu-refresh = Actualizar información
 menu-mybose = Mis dispositivos Bose
+menu-experimental = Funciones experimentales
 menu-about = Acerca de Bose Connect
 menu-quit = Salir
 about-comments =
@@ -93,6 +94,9 @@ avrcp-player-enable-body = Esto inicia el servicio de usuario mpris-proxy de Blu
 
 ## Control del auricular
 
+group-experimental = Experimental
+experimental-description = Nadie ha probado todavía estas funciones en este producto. Puede que no hagan nada o que el dispositivo las rechace. Desactívalas en el menú.
+experimental-title = { $title } (experimental)
 group-headset = Control del auricular
 anc-title = Cancelación activa de ruido (ANC)
 anc-subtitle = Cuánto se atenúa el sonido exterior
