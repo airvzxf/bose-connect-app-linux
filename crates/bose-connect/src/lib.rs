@@ -20,8 +20,8 @@
 //! ## Wire protocol fidelity
 //!
 //! Every public function in this crate that has a counterpart in the
-//! original `library/based.c` preserves its packet byte sequences,
-//! masked-ACK masks, and short-read / short-write semantics verbatim.
+//! original `library/based.c` preserves its packet byte sequences and
+//! short-read / short-write semantics verbatim.
 //! If the original code sends `[0x01, 0x02, 0x02, ANY]`, the Rust code
 //! sends exactly the same bytes in the same order.
 //!
