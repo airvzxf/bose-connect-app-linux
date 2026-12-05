@@ -165,6 +165,7 @@ Settings:
 Advanced:
       --watch <SECONDS>    Print what the device sends on its own (button presses, battery, setting changes) for this many seconds
       --channel <CHANNEL>  RFCOMM channel to use instead of the automatic choice (8, then 2, then 1)
+      --experimental       Also use the features nobody has tested on this device: setters warn, and --device-status marks them "(experimental)"
       --send-packet <HEX>  Send a raw hex packet (e.g. `0a1b2c3d`) and print the response
 
 Paired devices:
@@ -325,6 +326,18 @@ The commands of the C version send the same bytes, except where a
 capture on a real device showed that the C bytes were wrong; replies
 are read from their header instead of fixed-size acknowledgements.
 [`docs/protocol.md`](docs/protocol.md) records each case.
+
+## Features not tested on your device
+
+The CLI knows, for each product, which features were tested on real
+hardware. It refuses a feature the device is known not to have, and
+one nobody has tested on it yet, with a message that says which. Pass
+`--experimental` to try an untested one anyway: a setter warns and
+sends it, and `--device-status` also reads the untested settings and
+marks them `(experimental)`. A read the device does not answer takes a
+few seconds. If it works (or fails) on your device, please open an
+issue with the output and the firmware version, so the next release
+can know it.
 
 ## QuietComfort Ultra Headphones
 

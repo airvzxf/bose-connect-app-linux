@@ -79,6 +79,29 @@ pub enum Feature {
     PauseKey,
 }
 
+impl Feature {
+    /// A short English name, for messages.
+    pub fn name(self) -> &'static str {
+        match self {
+            Feature::NoiseCancelling => "noise cancelling",
+            Feature::NoiseCancellingSteps => "stepped noise cancelling",
+            Feature::NcSettings => "noise-cancelling settings",
+            Feature::SelfVoice => "self voice",
+            Feature::AudioModes => "audio modes",
+            Feature::CustomAudioModes => "custom audio modes",
+            Feature::Equalizer => "equalizer",
+            Feature::BatteryPrompt => "battery prompt",
+            Feature::ImmersiveAudio => "immersive audio",
+            Feature::AutoPlayPause => "automatic play and pause",
+            Feature::AutoAnswer => "automatic call answering",
+            Feature::Shortcut => "shortcut",
+            Feature::PairingToggle => "pairing toggle",
+            Feature::PartyMode => "party mode",
+            Feature::PauseKey => "pause key",
+        }
+    }
+}
+
 /// What is known about one product.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Profile {
@@ -254,6 +277,15 @@ pub fn support(product_id: u16, feature: Feature) -> Support {
     lookup(product_id).map_or(Support::Unknown, |p| p.support(feature))
 }
 
+/// The product's name for messages: the profile's, else its id in
+/// hex (`Bose product 0x4099`).
+pub fn product_name(product_id: u16) -> String {
+    lookup(product_id).map_or_else(
+        || format!("Bose product 0x{product_id:04x}"),
+        |p| p.name.to_owned(),
+    )
+}
+
 /// Whether a product has `feature`, verified on hardware. Unknown
 /// counts as no.
 pub fn is_supported(product_id: u16, feature: Feature) -> bool {
@@ -344,6 +376,21 @@ mod tests {
         assert_eq!(with(|p| p.avrcp_player), [SOUNDLINK_COLOR_II]);
         assert_eq!(with(|p| p.speaker), [SOUNDLINK_COLOR_II]);
         assert!(!quirk(0x0000, |p| p.speaker));
+    }
+
+    #[test]
+    fn features_have_names() {
+        assert_eq!(Feature::SelfVoice.name(), "self voice");
+        assert_eq!(Feature::PauseKey.name(), "pause key");
+    }
+
+    #[test]
+    fn an_unknown_product_is_named_by_its_id() {
+        assert_eq!(product_name(0x4099), "Bose product 0x4099");
+        assert_eq!(
+            product_name(QC_ULTRA_HEADPHONES),
+            "QuietComfort Ultra Headphones"
+        );
     }
 
     #[test]

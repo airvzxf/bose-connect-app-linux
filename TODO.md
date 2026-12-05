@@ -29,8 +29,11 @@ history; the captures behind each protocol item are in
 - [x] Device profiles: spike
       [`docs/ideas/device-profiles.md`](docs/ideas/device-profiles.md):
       the `profile` module holds the feature table.
-- [ ] Device profiles: the CLI and the GUI use the three states (offer
-      unknown features as experimental, explain unsupported ones).
+- [x] Device profiles: the CLI uses the three states (`--experimental`
+      for unknown features, a clear message for unsupported ones).
+- [ ] Device profiles: the GUI uses the three states (an "experimental"
+      preference, off by default, shows unknown features in their own
+      group; unsupported ones stay hidden).
 - [x] Device profiles: move the other per-product differences (media
       keys, audio-mode slot count, volume notifications, local media
       player, speaker icon) into the profile.
