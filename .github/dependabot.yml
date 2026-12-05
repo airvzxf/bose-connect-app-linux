@@ -11,6 +11,12 @@ updates:
     commit-message:
       prefix: "deps"
     labels: ["dependencies", "ci"]
+    ignore:
+      # proptest 1.12 needs rustc 1.88, but the library's tests run on
+      # its minimum Rust version, 1.85 (the `msrv` job of `ci.yml`).
+      # Drop this when the library's `rust-version` reaches 1.88.
+      - dependency-name: "proptest"
+        versions: [">=1.12"]
 
   # GitHub Actions version bumps. Inherited from the original
   # config (closes an "unmaintained action" class of audit
