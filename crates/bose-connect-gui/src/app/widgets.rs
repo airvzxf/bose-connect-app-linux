@@ -703,7 +703,7 @@ fn media_row(
     sender: &flume::Sender<AppMsg>,
 ) -> adw::ActionRow {
     use crate::services::MusicSource;
-    use bose_connect::{MediaKey, PlayState};
+    use bose_connect::{Feature, MediaKey, PlayState};
 
     let music = model.music.as_ref();
     let state = music.map_or(PlayState::Stopped, |m| m.state);
@@ -809,7 +809,9 @@ fn media_row(
     };
     // The QC Ultra's play/pause key locks its media controls (and the
     // phone's) until they reconnect: only this computer's player.
-    if source == MusicSource::Device && bose_connect::has_audio_modes(snapshot.device_id) {
+    if source == MusicSource::Device
+        && bose_connect::profile::is_unsupported(snapshot.device_id, Feature::PauseKey)
+    {
         play_pause.set_sensitive(false);
         play_pause.set_tooltip_text(Some(&t!("media-play-pause-locked")));
     }

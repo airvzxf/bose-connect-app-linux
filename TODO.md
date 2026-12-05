@@ -31,9 +31,9 @@ history; the captures behind each protocol item are in
       the `profile` module holds the feature table.
 - [ ] Device profiles: the CLI and the GUI use the three states (offer
       unknown features as experimental, explain unsupported ones).
-- [ ] Device profiles: move the other per-product differences (media
-      keys, audio-mode slot count, volume notifications) into the
-      profile.
+- [x] Device profiles: move the other per-product differences (media
+      keys, audio-mode slot count, volume notifications, local media
+      player, speaker icon) into the profile.
 
 ## Decisions
 

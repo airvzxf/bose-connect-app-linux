@@ -409,10 +409,6 @@ fn decode_device(path: &str, device_dict: &VariantDict) -> Option<DiscoveredDevi
     })
 }
 
-/// Product id of the SoundLink Color II, the only speaker among the
-/// supported devices; the GUI shows a speaker icon for it.
-const SOUNDLINK_COLOR_II: u16 = 0x400d;
-
 /// A Bose device paired with this computer, as BlueZ lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PairedBose {
@@ -451,7 +447,7 @@ impl PairedBose {
 
     /// True for a speaker, false for headphones.
     pub fn is_speaker(&self) -> bool {
-        self.product_id == SOUNDLINK_COLOR_II
+        bose_connect::profile::quirk(self.product_id, |p| p.speaker)
     }
 }
 
