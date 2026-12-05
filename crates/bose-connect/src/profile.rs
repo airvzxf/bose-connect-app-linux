@@ -5,7 +5,10 @@
 //! behaviour:
 //!
 //! * which [`Feature`]s it has, in three states ([`Support`]);
-//! * the few parameters that differ (the shortcut event byte).
+//! * the few parameters that differ (the shortcut event byte, the
+//!   number of audio-mode slots);
+//! * quirks clients must respect (volume changes sent only after a
+//!   subscription, a local media player needed for the volume).
 //!
 //! A product without a profile is not an error: [`support`] answers
 //! [`Support::Unknown`] for every feature. Identify a product by the
@@ -16,13 +19,13 @@
 //! with a hardware capture behind it (see `docs/protocol.md`).
 //! Anything not listed is [`Support::Unknown`].
 //!
-//! This module is a first step (see `docs/ideas/device-profiles.md`):
-//! the `has_*` predicates of [`crate::protocol`] read it, and nothing
-//! else uses the three states yet.
+//! See `docs/ideas/device-profiles.md`: the `has_*` predicates of
+//! [`crate::protocol`] read this table, and so do the CLI and the GUI
+//! for the media keys, the audio-mode slots and the quirks.
 
 use crate::types::{
-    NC700_HEADPHONES, NOISE_CANCELLING_0C, NOISE_CANCELLING_14, NOISE_CANCELLING_20,
-    QC45_HEADPHONES, QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II,
+    MAX_AUDIO_MODES, NC700_HEADPHONES, NOISE_CANCELLING_0C, NOISE_CANCELLING_14,
+    NOISE_CANCELLING_20, QC45_HEADPHONES, QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II,
 };
 
 /// Whether a product has a feature.
@@ -69,6 +72,11 @@ pub enum Feature {
     PairingToggle,
     /// Party and stereo mode with a second speaker (`04 01`, `04 0b`).
     PartyMode,
+    /// The play/pause and pause media keys (`05 03 05 01 01` and `02`).
+    /// `Unsupported` means the device must not be sent them: on a QC
+    /// Ultra the key never completes and locks media control until the
+    /// phone reconnects (see [`crate::MediaKey`]).
+    PauseKey,
 }
 
 /// What is known about one product.
@@ -84,7 +92,30 @@ pub struct Profile {
     /// Event byte of the `01 09` shortcut, when it is not the common
     /// `09`.
     pub shortcut_event: Option<u8>,
+    /// Number of audio-mode slots of block `1f`, when known. Reading a
+    /// slot past the last one is answered with an ERROR.
+    pub audio_mode_slots: Option<u8>,
+    /// The device sends its volume changes only after
+    /// [`crate::protocol::enable_notifications`] for block `05`.
+    pub volume_subscription: bool,
+    /// The device follows this computer's volume only when a local
+    /// AVRCP media player is registered with BlueZ.
+    pub avrcp_player: bool,
+    /// A speaker, not headphones.
+    pub speaker: bool,
 }
+
+/// A profile with nothing verified, the base of every entry.
+const BASE: Profile = Profile {
+    product_id: 0,
+    name: "",
+    features: &[],
+    shortcut_event: None,
+    audio_mode_slots: None,
+    volume_subscription: false,
+    avrcp_player: false,
+    speaker: false,
+};
 
 impl Profile {
     /// Whether this product has `feature`.
@@ -105,6 +136,14 @@ const QC35_FEATURES: &[(Feature, Support)] = &[
     (F::PairingToggle, YES),
 ];
 
+const QC35_II_FEATURES: &[(Feature, Support)] = &[
+    (F::NoiseCancelling, YES),
+    (F::SelfVoice, YES),
+    (F::PairingToggle, YES),
+    // Firmware 4.8.1.
+    (F::PauseKey, YES),
+];
+
 /// The known products. The evidence for each entry is in
 /// `docs/protocol.md` and in the doc comments of the `has_*`
 /// predicates of [`crate::protocol`].
@@ -113,13 +152,13 @@ pub static PROFILES: &[Profile] = &[
         product_id: NOISE_CANCELLING_14,
         name: "QuietComfort 35",
         features: QC35_FEATURES,
-        shortcut_event: None,
+        ..BASE
     },
     Profile {
         product_id: NOISE_CANCELLING_20,
         name: "QuietComfort 35 II",
-        features: QC35_FEATURES,
-        shortcut_event: None,
+        features: QC35_II_FEATURES,
+        ..BASE
     },
     Profile {
         // Listed with noise cancelling in the original C code; no
@@ -127,7 +166,7 @@ pub static PROFILES: &[Profile] = &[
         product_id: NOISE_CANCELLING_0C,
         name: "Bose product 0x400c",
         features: &[(F::NoiseCancelling, YES)],
-        shortcut_event: None,
+        ..BASE
     },
     Profile {
         // Firmware 4.0.1.
@@ -137,8 +176,12 @@ pub static PROFILES: &[Profile] = &[
             (F::SelfVoice, NO),
             (F::PairingToggle, YES),
             (F::PartyMode, YES),
+            (F::PauseKey, YES),
         ],
-        shortcut_event: None,
+        // A QC Ultra sends its volume changes without a local player.
+        avrcp_player: true,
+        speaker: true,
+        ..BASE
     },
     Profile {
         // Firmware 1.6.7.
@@ -154,8 +197,14 @@ pub static PROFILES: &[Profile] = &[
             (F::AutoPlayPause, YES),
             (F::AutoAnswer, YES),
             (F::Shortcut, YES),
+            // Never completes; locks media control (2026-10-07).
+            (F::PauseKey, NO),
         ],
-        shortcut_event: None,
+        // Slot 10 is answered with ERROR `08`.
+        audio_mode_slots: Some(10),
+        // It sends no volume change without the subscription.
+        volume_subscription: true,
+        ..BASE
     },
     Profile {
         // Firmware 4.0.4. Writing the battery-prompt byte is ignored.
@@ -167,8 +216,12 @@ pub static PROFILES: &[Profile] = &[
             (F::Equalizer, YES),
             (F::BatteryPrompt, NO),
             (F::Shortcut, YES),
+            // Never completes; reaches some sources and not others.
+            (F::PauseKey, NO),
         ],
-        shortcut_event: None,
+        // Slot 4 is answered with ERROR `06`.
+        audio_mode_slots: Some(4),
+        ..BASE
     },
     Profile {
         // Firmware 1.8.2. `01 06` is answered with ERROR `04`.
@@ -184,6 +237,8 @@ pub static PROFILES: &[Profile] = &[
             (F::PairingToggle, YES),
         ],
         shortcut_event: Some(crate::protocol::SHORTCUT_EVENT_NC700),
+        volume_subscription: true,
+        ..BASE
     },
 ];
 
@@ -203,6 +258,26 @@ pub fn support(product_id: u16, feature: Feature) -> Support {
 /// counts as no.
 pub fn is_supported(product_id: u16, feature: Feature) -> bool {
     support(product_id, feature) == Support::Supported
+}
+
+/// Whether a product was seen to reject or mishandle `feature`. Unknown
+/// counts as no: use it to refuse a command that harms the device.
+pub fn is_unsupported(product_id: u16, feature: Feature) -> bool {
+    support(product_id, feature) == Support::Unsupported
+}
+
+/// Number of audio-mode slots to read: the profile's, else
+/// [`MAX_AUDIO_MODES`].
+pub fn audio_mode_slots(product_id: u16) -> u8 {
+    lookup(product_id)
+        .and_then(|p| p.audio_mode_slots)
+        .unwrap_or(MAX_AUDIO_MODES)
+}
+
+/// The profile's value of a quirk, `false` for a product without a
+/// profile.
+pub fn quirk(product_id: u16, quirk: fn(&Profile) -> bool) -> bool {
+    lookup(product_id).is_some_and(quirk)
 }
 
 #[cfg(test)]
@@ -235,6 +310,40 @@ mod tests {
     fn an_unknown_product_has_every_feature_unknown() {
         assert_eq!(lookup(0x0000), None);
         assert_eq!(support(0x0000, Feature::SelfVoice), Support::Unknown);
+    }
+
+    #[test]
+    fn pause_is_refused_only_where_a_capture_shows_it_fails() {
+        assert!(is_unsupported(QC_ULTRA_HEADPHONES, Feature::PauseKey));
+        assert!(is_unsupported(QC45_HEADPHONES, Feature::PauseKey));
+        assert!(!is_unsupported(SOUNDLINK_COLOR_II, Feature::PauseKey));
+        assert!(!is_unsupported(NC700_HEADPHONES, Feature::PauseKey));
+        assert!(!is_unsupported(0x0000, Feature::PauseKey));
+    }
+
+    #[test]
+    fn audio_mode_slots_fall_back_to_the_maximum() {
+        assert_eq!(audio_mode_slots(QC_ULTRA_HEADPHONES), 10);
+        assert_eq!(audio_mode_slots(QC45_HEADPHONES), 4);
+        assert_eq!(audio_mode_slots(0x0000), MAX_AUDIO_MODES);
+    }
+
+    #[test]
+    fn quirks_match_the_products_seen_to_need_them() {
+        let with = |q: fn(&Profile) -> bool| -> Vec<u16> {
+            PROFILES
+                .iter()
+                .filter(|p| q(p))
+                .map(|p| p.product_id)
+                .collect()
+        };
+        assert_eq!(
+            with(|p| p.volume_subscription),
+            [QC_ULTRA_HEADPHONES, NC700_HEADPHONES]
+        );
+        assert_eq!(with(|p| p.avrcp_player), [SOUNDLINK_COLOR_II]);
+        assert_eq!(with(|p| p.speaker), [SOUNDLINK_COLOR_II]);
+        assert!(!quirk(0x0000, |p| p.speaker));
     }
 
     #[test]

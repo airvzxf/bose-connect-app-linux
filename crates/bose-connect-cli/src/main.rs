@@ -18,8 +18,8 @@ use anyhow::{bail, Context, Result};
 use bose_connect::protocol::language_from_arg;
 use bose_connect::{
     AudioModeSettings, AudioModeSlot, AudioState, BdAddr, BoseDevice, BoseError, DeviceStatus,
-    DevicesConnected, EqBand, ImmersiveAudio, MediaKey, NoiseCancelling, PartyMode, PromptLanguage,
-    SelfVoice, ShortcutAction, VP_ENABLE_BIT,
+    DevicesConnected, EqBand, Feature, ImmersiveAudio, MediaKey, NoiseCancelling, PartyMode,
+    PromptLanguage, SelfVoice, ShortcutAction, VP_ENABLE_BIT,
 };
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::{ArgGroup, Parser, ValueHint};
@@ -623,7 +623,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         let parsed = parse_media_key(key)?;
         if matches!(parsed, MediaKey::Pause | MediaKey::PauseOnly) {
             let (device_id, _) = device.device_id()?;
-            if bose_connect::has_audio_modes(device_id) {
+            if bose_connect::profile::is_unsupported(device_id, Feature::PauseKey) {
                 bail!(
                     "pause is refused on this device: it never completes on a QC Ultra or a \
                      QC45; on a QC Ultra it locks media control, the phone's included, until \
@@ -959,7 +959,7 @@ fn custom_mode_slots(device: &mut BoseDevice) -> Result<Vec<AudioModeSlot>> {
     if !bose_connect::has_custom_audio_modes(device_id) {
         bail!("this device does not have custom audio modes");
     }
-    (0..bose_connect::MAX_AUDIO_MODES)
+    (0..bose_connect::profile::audio_mode_slots(device_id))
         .map(|index| Ok(device.audio_mode_slot(index)?))
         .collect()
 }

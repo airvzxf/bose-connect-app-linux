@@ -20,8 +20,8 @@ use parking_lot::Mutex;
 use bose_connect::types::Device as DeviceInfo;
 use bose_connect::{
     AudioModeSettings, AudioModeSlot, AutoOff as AutoOffWire, BdAddr, BoseDevice, BoseError,
-    BoseResult, DeviceStatus, DeviceStatusReport, NoiseCancelling, PairedDevice, PairedDevices,
-    PartyMode, PromptLanguage, SelfVoice,
+    BoseResult, DeviceStatus, DeviceStatusReport, Feature, NoiseCancelling, PairedDevice,
+    PairedDevices, PartyMode, PromptLanguage, SelfVoice,
 };
 
 use crate::services::bluetooth::PairedBose;
@@ -36,9 +36,6 @@ pub struct Capability {
     /// Party and stereo mode with a second speaker (SoundLink Color II).
     pub party_mode: bool,
 }
-
-/// Device id of the Bose SoundLink Color II.
-const SOUNDLINK_COLOR_II: u16 = 0x400d;
 
 /// The audio modes of a device with custom ones (QC Ultra).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -766,18 +763,16 @@ impl RealService {
                 None
             };
             let audio_modes = if bose_connect::has_custom_audio_modes(device_id) {
-                optional(read_audio_modes(dev))?
+                optional(read_audio_modes(dev, device_id))?
             } else {
                 None
             };
             let local_source = local.is_some() && active_device == local;
             local_source_max = volume.filter(|_| local_source).map(|v| v.max);
-            // Only the SoundLink Color II was seen to need it: a QC
-            // Ultra sends its volume changes to this computer without
-            // one.
+            // The profile says which products need it.
             // A Flatpak sandbox hides whether `mpris-proxy` runs.
             let avrcp_player = (local_source
-                && device_id == SOUNDLINK_COLOR_II
+                && bose_connect::profile::quirk(device_id, |p| p.avrcp_player)
                 && !crate::services::sandbox::is_flatpak())
             .then(crate::services::mpris::avrcp_player);
             Ok(DeviceSnapshot {
@@ -865,17 +860,14 @@ fn optional<T>(result: BoseResult<T>) -> BoseResult<Option<T>> {
 /// Ask for the volume changes of devices that do not send them by
 /// themselves (see [`DeviceService::take_volume_change`]).
 fn subscribe_to_volume(device: &mut BoseDevice) {
-    let wanted = matches!(device.device_id(), Ok((QC_ULTRA | NC_700, _)));
+    let wanted = device
+        .device_id()
+        .is_ok_and(|(id, _)| bose_connect::profile::quirk(id, |p| p.volume_subscription));
     if wanted {
         let result = device.enable_notifications(&[MEDIA_BLOCK]);
         tracing::debug!(target: "device", "subscribe to the volume: {result:?}");
     }
 }
-
-/// Devices seen to send their volume changes after a subscription: the QC
-/// Ultra (firmware 1.6.7) sends none without it.
-const QC_ULTRA: u16 = 0x4066;
-const NC_700: u16 = 0x4024;
 
 /// The function block of the volume and the media controls.
 const MEDIA_BLOCK: u8 = 5;
@@ -895,10 +887,10 @@ fn device_info_with_retry(dev: &mut BoseDevice, addr: BdAddr) -> BoseResult<Pair
     }
 }
 
-fn read_audio_modes(dev: &mut BoseDevice) -> BoseResult<AudioModes> {
+fn read_audio_modes(dev: &mut BoseDevice, device_id: u16) -> BoseResult<AudioModes> {
     Ok(AudioModes {
         current: dev.audio_mode()?,
-        slots: (0..bose_connect::MAX_AUDIO_MODES)
+        slots: (0..bose_connect::profile::audio_mode_slots(device_id))
             .map(|index| dev.audio_mode_slot(index))
             .collect::<BoseResult<_>>()?,
     })
@@ -1082,7 +1074,7 @@ impl DeviceService for RealService {
                 bose_connect::MediaKey::Pause | bose_connect::MediaKey::PauseOnly
             ) {
                 let (device_id, _) = dev.device_id()?;
-                if bose_connect::has_audio_modes(device_id) {
+                if bose_connect::profile::is_unsupported(device_id, Feature::PauseKey) {
                     // Same guard as the CLI: on a QC Ultra, pause never
                     // completes and locks media control, the phone's
                     // included, until the phone reconnects.
@@ -1109,9 +1101,12 @@ impl DeviceService for RealService {
             // the one in the last snapshot.
             let index = match slot {
                 Some(index) => index,
-                None => read_audio_modes(dev)?
-                    .free_slot()
-                    .ok_or_else(|| BoseError::InvalidArgument(NO_FREE_SLOT.into()))?,
+                None => {
+                    let (device_id, _) = dev.device_id()?;
+                    read_audio_modes(dev, device_id)?
+                }
+                .free_slot()
+                .ok_or_else(|| BoseError::InvalidArgument(NO_FREE_SLOT.into()))?,
             };
             dev.write_audio_mode(index, mode)
         })
