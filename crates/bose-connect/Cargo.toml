@@ -43,6 +43,7 @@ name = "bose_connect"
 crate-type = ["rlib", "cdylib"]
 
 [dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [[bin]]
 # Standalone sanity probe — calls init_connection against a real or

@@ -31,8 +31,6 @@ history; the captures behind each protocol item are in
 - [ ] Cargo-fuzz harnesses for `parse_hex_packet` and
       `parse_bdaddr` (the public-input parsers).
 - [ ] Coverage reporting (cargo-llvm-cov) on the protocol module.
-- [ ] Property tests (`proptest`) for `masked_memory_cmp`,
-      `str_copy` and `unit_to_hex_string`.
 
 ## Ideas (not decisions)
 

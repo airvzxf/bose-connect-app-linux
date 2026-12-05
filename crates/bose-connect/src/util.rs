@@ -140,4 +140,54 @@ mod tests {
         byte_to_hex(&mut out, 0xff);
         assert_eq!(&out, b"FF");
     }
+
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            /// `str_to_byte` reads back every byte `byte_to_hex` writes,
+            /// in upper or lower case.
+            #[test]
+            fn hex_round_trip(byte: u8) {
+                let mut hex = [0u8; 2];
+                byte_to_hex(&mut hex, byte);
+                prop_assert!(hex.iter().all(|c| matches!(c, b'0'..=b'9' | b'A'..=b'F')));
+                prop_assert_eq!(str_to_byte(&hex), Some(byte));
+                prop_assert_eq!(str_to_byte(&hex.map(|c| c.to_ascii_lowercase())), Some(byte));
+            }
+
+            /// `str_to_byte` accepts exactly two ASCII hex digits and
+            /// agrees with the standard library on their value.
+            #[test]
+            fn str_to_byte_matches_std(pair: [u8; 2]) {
+                let expected = std::str::from_utf8(&pair)
+                    .ok()
+                    .filter(|s| s.bytes().all(|c| c.is_ascii_hexdigit()))
+                    .and_then(|s| u8::from_str_radix(s, 16).ok());
+                prop_assert_eq!(str_to_byte(&pair), expected);
+            }
+
+            /// `str_copy` copies `from` up to its first NUL or up to
+            /// `to.len() - 1` bytes, writes one NUL after the copy and
+            /// leaves the rest of `to` as it was.
+            #[test]
+            fn str_copy_copies_then_terminates(
+                before in proptest::collection::vec(any::<u8>(), 0..48),
+                from in proptest::collection::vec(any::<u8>(), 0..64),
+            ) {
+                let mut to = before.clone();
+                str_copy(&mut to, &from);
+                if before.is_empty() {
+                    prop_assert!(to.is_empty());
+                } else {
+                    let text = from.iter().position(|&c| c == 0).unwrap_or(from.len());
+                    let copied = text.min(before.len() - 1);
+                    prop_assert_eq!(&to[..copied], &from[..copied]);
+                    prop_assert_eq!(to[copied], 0);
+                    prop_assert_eq!(&to[copied + 1..], &before[copied + 1..]);
+                }
+            }
+        }
+    }
 }

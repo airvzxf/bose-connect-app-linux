@@ -1,9 +1,8 @@
 //! Bose Connect protocol commands.
 //!
 //! Every public function here corresponds to one C function in
-//! `library/based.c`. The function signatures, packet byte
-//! sequences, masked-ACK masks, and short-read / short-write
-//! semantics are preserved verbatim; only the type system and error
+//! `library/based.c`. The function signatures, packet byte sequences
+//! and short-read / short-write semantics are preserved verbatim; only the type system and error
 //! handling are upgraded. If the C code says "send
 //! `[0x01, 0x02, 0x02, ANY]`", the Rust code sends exactly the same
 //! bytes in the same order.
@@ -1974,46 +1973,6 @@ pub(crate) fn write_paired<I: BoseIo>(
     }
 }
 
-/// `static int masked_memory_cmp(const uint8_t *ptr1, uint8_t *ptr2,
-/// size_t num, const uint8_t *mask)` in `based.c`. Returns 0 on
-/// equality, otherwise the difference of the first mismatching
-/// masked bytes.
-#[allow(dead_code)]
-pub(crate) fn masked_memory_cmp(a: &[u8], b: &[u8], mask: &[u8]) -> i32 {
-    for ((a_byte, b_byte), mask_byte) in a.iter().zip(b.iter()).zip(mask.iter()) {
-        let a_masked = a_byte & mask_byte;
-        let b_masked = b_byte & mask_byte;
-        if a_masked != b_masked {
-            return (a_masked as i32) - (b_masked as i32);
-        }
-    }
-    0
-}
-
-#[allow(dead_code)]
-fn read_check<I: BoseIo>(io: &mut I, ack: &[u8], mask: Option<&[u8]>) -> BoseResult<()> {
-    let mut got = vec![0u8; ack.len()];
-    io.bose_read_exact(&mut got)?;
-    let cmp = match mask {
-        Some(m) => masked_memory_cmp(ack, &got, m),
-        None => {
-            // Replicate `memcmp` semantics: 0 if equal, otherwise
-            // the difference of the first mismatching bytes.
-            for (a, b) in ack.iter().zip(got.iter()) {
-                if a != b {
-                    return Err(BoseError::AckMismatch);
-                }
-            }
-            0
-        }
-    };
-    if cmp != 0 {
-        Err(BoseError::AckMismatch)
-    } else {
-        Ok(())
-    }
-}
-
 /// Most packets [`read_response`] reads past (notifications of other
 /// functions, PROCESSING packets) before it gives up on a reply.
 const MAX_UNSOLICITED_PACKETS: usize = 64;
@@ -2213,31 +2172,6 @@ const _: usize = MAX_SERIAL_SIZE_T;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// `masked_memory_cmp` should treat masked-off bytes as equal.
-    #[test]
-    fn masked_cmp_ignores_dont_care_bits() {
-        let a = [0x01, 0x02, 0x03];
-        let b = [0x01, 0xff, 0x03];
-        let mask = [0xff, 0x00, 0xff]; // middle byte is "don't care"
-        assert_eq!(masked_memory_cmp(&a, &b, &mask), 0);
-    }
-
-    /// Non-zero on the first differing masked byte.
-    #[test]
-    fn masked_cmp_reports_difference() {
-        let a = [0x01, 0x02, 0x03];
-        let b = [0x01, 0x03, 0x03];
-        let mask = [0xff, 0xff, 0xff];
-        // 0x02 - 0x03 = -1
-        assert_eq!(masked_memory_cmp(&a, &b, &mask), -1);
-    }
-
-    /// Empty slices compare equal.
-    #[test]
-    fn masked_cmp_empty() {
-        assert_eq!(masked_memory_cmp(&[], &[], &[]), 0);
-    }
 
     /// `has_noise_cancelling` knows the three Bose device IDs.
     #[test]
