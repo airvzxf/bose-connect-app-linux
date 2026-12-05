@@ -19,10 +19,17 @@
 FROM docker.io/library/rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS build
 
 # The library's build script probes BlueZ with pkg-config, so C
-# consumers of the header find its definitions.
+# consumers of the header find its definitions. The packages are not
+# pinned: Debian drops old versions from its mirrors, which would
+# break the build; the base image digest pins the rest.
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends pkg-config libbluetooth-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# pipefail: a failed `cargo build` inside the pipe below must stop the
+# build.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 WORKDIR /src
 COPY . .
