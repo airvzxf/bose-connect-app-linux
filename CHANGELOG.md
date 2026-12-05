@@ -8,6 +8,12 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+* `--experimental` in the CLI: a feature nobody has tested on the
+  device is refused unless it is given, and then sent with a warning;
+  `--device-status` also reads the untested settings, marked
+  `(experimental)`. A feature known to be missing is refused with
+  `the <product> does not support <feature>`. `Feature::name()` and
+  `profile::product_name()` in the library name them in messages.
 * Library examples: `device_tour` in Rust and `device_info.py` in Python
   with `ctypes`.
 * `util::parse_hex_packet()` in the library: the parser of

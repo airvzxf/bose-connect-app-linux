@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
+use bose_connect::profile::{self, Support};
 use bose_connect::protocol::language_from_arg;
 use bose_connect::{
     AudioModeSettings, AudioModeSlot, AudioState, BdAddr, BoseDevice, BoseError, DeviceStatus,
@@ -439,6 +440,11 @@ struct Cli {
     #[arg(help_heading = "Advanced", long = "channel", value_name = "CHANNEL")]
     channel: Option<u8>,
 
+    /// Also use the features nobody has tested on this device: setters
+    /// warn, and --device-status marks them "(experimental)".
+    #[arg(help_heading = "Advanced", long = "experimental")]
+    experimental: bool,
+
     /// Send a raw hex packet (e.g. `0a1b2c3d`) and print the response.
     #[arg(
         help_heading = "Advanced",
@@ -473,6 +479,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         return Ok(());
     }
     let audio = cli.info.then(|| bluez::audio_state(&cli.address));
+    let x = cli.experimental;
 
     let device = match cli.channel {
         Some(channel) => BoseDevice::open_channel(&cli.address, channel),
@@ -486,7 +493,7 @@ fn dispatch(cli: Cli) -> Result<()> {
     // failures. This survives the occasional dropped packet Bose
     // headphones emit during sustained polling.
     if cli.info {
-        run_info(&mut device)?;
+        run_info(&mut device, x)?;
         match audio {
             Some(Ok(state)) => {
                 println!("Audio: {}", bluez::describe(state));
@@ -501,7 +508,7 @@ fn dispatch(cli: Cli) -> Result<()> {
     }
 
     if cli.device_status {
-        do_device_status(&mut device)?;
+        do_device_status(&mut device, x)?;
     } else if cli.firmware_version {
         do_firmware_version(&mut device)?;
     } else if cli.serial_number {
@@ -532,9 +539,7 @@ fn dispatch(cli: Cli) -> Result<()> {
                     "this device uses audio modes instead of noise-cancelling levels; use --audio-mode"
                 );
             }
-            if !bose_connect::has_noise_cancelling(device_id) {
-                bail!("this device does not have noise cancelling");
-            }
+            check_feature(device_id, Feature::NoiseCancelling, x)?;
             device.set_noise_cancelling(parsed)?;
         }
     } else if let Some(lang) = cli.prompt_language.as_deref() {
@@ -552,10 +557,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         // waiting for a response that never comes before
         // surfacing AckMismatch. The C version does not
         // short-circuit here.
-        let (device_id, _) = device.device_id()?;
-        if !bose_connect::has_pairing_toggle(device_id) {
-            bail!("this device does not support pairing-toggle");
-        }
+        require(&mut device, Feature::PairingToggle, x)?;
         device.set_pairing(on)?;
     } else if let Some(level) = cli.self_voice.as_deref() {
         let parsed = parse_self_voice(level)?;
@@ -564,10 +566,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         // protocol would waste ~3 s (1 s per retry) waiting for
         // a response that never comes. Same rationale as the
         // pairing-toggle check above.
-        let (device_id, _) = device.device_id()?;
-        if !bose_connect::has_self_voice(device_id) {
-            bail!("this device does not support self-voice");
-        }
+        require(&mut device, Feature::SelfVoice, x)?;
         device.set_self_voice(parsed)?;
     } else if let Some(addr) = cli.connect_device.as_deref() {
         let addr = parse_address(addr)?;
@@ -588,16 +587,16 @@ fn dispatch(cli: Cli) -> Result<()> {
             Some(addr) => parse_address(addr)?,
             None => parse_address(&bluez::adapter_address()?)?,
         };
-        require_party_mode(&mut device)?;
+        require(&mut device, Feature::PartyMode, x)?;
         device.join_party(peer, source)?;
         println!("Joined {}; party mode", format_address(&peer));
     } else if let Some(peer) = cli.party_leave.as_deref() {
         let peer = parse_address(peer)?;
-        require_party_mode(&mut device)?;
+        require(&mut device, Feature::PartyMode, x)?;
         device.leave_party(peer)?;
         println!("Separated {}", format_address(&peer));
     } else if let Some(mode) = cli.party_mode.as_deref() {
-        require_party_mode(&mut device)?;
+        require(&mut device, Feature::PartyMode, x)?;
         match mode {
             "status" => {}
             "party" => device.set_party_mode(PartyMode::Party)?,
@@ -606,11 +605,11 @@ fn dispatch(cli: Cli) -> Result<()> {
         }
         println!("Party mode: {}", party_mode_name(device.party_mode()?));
     } else if let Some(mode) = cli.audio_mode.as_deref() {
-        do_set_audio_mode(&mut device, mode)?;
+        do_set_audio_mode(&mut device, mode, x)?;
     } else if let Some(settings) = cli.save_mode.as_deref() {
-        do_save_mode(&mut device, settings)?;
+        do_save_mode(&mut device, settings, x)?;
     } else if let Some(mode) = cli.delete_mode.as_deref() {
-        do_delete_mode(&mut device, mode)?;
+        do_delete_mode(&mut device, mode, x)?;
     } else if let Some(hex) = cli.send_packet.as_deref() {
         do_send_packet(&mut device, hex)?;
     } else if let Some(level) = cli.set_volume {
@@ -623,7 +622,7 @@ fn dispatch(cli: Cli) -> Result<()> {
         let parsed = parse_media_key(key)?;
         if matches!(parsed, MediaKey::Pause | MediaKey::PauseOnly) {
             let (device_id, _) = device.device_id()?;
-            if bose_connect::profile::is_unsupported(device_id, Feature::PauseKey) {
+            if profile::is_unsupported(device_id, Feature::PauseKey) {
                 bail!(
                     "pause is refused on this device: it never completes on a QC Ultra or a \
                      QC45; on a QC Ultra it locks media control, the phone's included, until \
@@ -642,18 +641,23 @@ fn dispatch(cli: Cli) -> Result<()> {
         let addr = device.device_bd_addr()?;
         println!("Device BD addr: {}", format_address(&addr));
     } else if let Some(bands) = cli.equalizer.as_deref() {
+        require(&mut device, Feature::Equalizer, x)?;
         for (band, value) in parse_equalizer(bands)? {
             device
                 .set_equalizer_band(band, value)
                 .with_context(|| format!("setting {band:?} to {value}"))?;
         }
     } else if let Some(setting) = cli.immersive_audio.as_deref() {
+        require(&mut device, Feature::ImmersiveAudio, x)?;
         device.set_immersive_audio(parse_immersive_audio(setting)?)?;
     } else if let Some(switch) = cli.battery_prompt.as_deref() {
+        require(&mut device, Feature::BatteryPrompt, x)?;
         device.set_battery_prompt(parse_switch("battery-prompt", switch)?)?;
     } else if let Some(switch) = cli.auto_play_pause.as_deref() {
+        require(&mut device, Feature::AutoPlayPause, x)?;
         device.set_auto_play_pause(parse_switch("auto-play-pause", switch)?)?;
     } else if let Some(switch) = cli.auto_answer.as_deref() {
+        require(&mut device, Feature::AutoAnswer, x)?;
         device.set_auto_answer_calls(parse_switch("auto-answer", switch)?)?;
     } else if let Some(switch) = cli.remember_mode.as_deref() {
         let on = parse_switch("remember-mode", switch)?;
@@ -661,19 +665,20 @@ fn dispatch(cli: Cli) -> Result<()> {
         if bose_connect::has_nc_settings(device_id) {
             device.set_remember_noise_cancelling(on)?;
         } else {
+            check_feature(device_id, Feature::AudioModes, x)?;
             device.set_remember_audio_mode(on)?;
         }
     } else if let Some(switch) = cli.motion_auto_off.as_deref() {
-        require_nc_settings(&mut device, "motion-auto-off")?;
+        require(&mut device, Feature::NcSettings, x)?;
         device.set_motion_auto_off(parse_switch("motion-auto-off", switch)?)?;
     } else if let Some(seconds) = cli.watch {
         do_watch(&mut device, seconds)?;
     } else if let Some(levels) = cli.nc_favorites.as_deref() {
-        require_nc_settings(&mut device, "nc-favorites")?;
+        require(&mut device, Feature::NcSettings, x)?;
         device.set_noise_cancelling_favorites(&parse_nc_favorites(levels)?)?;
     } else if let Some(action) = cli.shortcut.as_deref() {
         let action = parse_shortcut(action)?;
-        let (device_id, _) = device.device_id()?;
+        let device_id = require(&mut device, Feature::Shortcut, x)?;
         device.set_shortcut_event(bose_connect::shortcut_event(device_id), action)?;
     } else {
         // No command flag. The C code prints the usage on bare
@@ -730,7 +735,7 @@ fn notification_label(block: u8, function: u8) -> &'static str {
     }
 }
 
-fn run_info(device: &mut BoseDevice) -> Result<()> {
+fn run_info(device: &mut BoseDevice, experimental: bool) -> Result<()> {
     // C equivalent: `do_get_information` with up to 3 retries and a
     // 1-second sleep between attempts. We replicate the structure
     // here so the operator-facing log output matches the C version.
@@ -763,7 +768,10 @@ fn run_info(device: &mut BoseDevice) -> Result<()> {
     // device_status and paired_devices have multi-line printers in
     // the C `do_*` helpers. Reuse them so the operator-facing
     // format matches the C version byte-for-byte.
-    retry(MAX_RETRIES, SLEEP, || do_device_status(device)).context("getting device status")?;
+    retry(MAX_RETRIES, SLEEP, || {
+        do_device_status(device, experimental)
+    })
+    .context("getting device status")?;
     std::thread::sleep(SLEEP);
 
     retry(MAX_RETRIES, SLEEP, || do_paired_devices(device)).context("getting paired devices")?;
@@ -789,7 +797,7 @@ where
     unreachable!("loop always returns")
 }
 
-fn do_device_status(device: &mut BoseDevice) -> Result<()> {
+fn do_device_status(device: &mut BoseDevice, experimental: bool) -> Result<()> {
     let status = device.device_status()?;
     println!("Status:");
     println!("\tName: {}", status.name);
@@ -825,7 +833,9 @@ fn do_device_status(device: &mut BoseDevice) -> Result<()> {
         };
         println!("\tNoise Cancelling: {}", s);
     }
-    if bose_connect::has_audio_modes(status.device_id) {
+    let id = status.device_id;
+    let x = experimental;
+    show(device, id, Feature::AudioModes, x, |device| {
         let modes = device.audio_modes()?;
         let current = device.audio_mode()?;
         let name = modes.iter().find(|(index, _)| *index == current).map_or(
@@ -838,54 +848,82 @@ fn do_device_status(device: &mut BoseDevice) -> Result<()> {
             },
             |(_, name)| name.as_str(),
         );
-        println!("\tAudio Mode: {}", name);
         let names: Vec<&str> = modes.iter().map(|(_, name)| name.as_str()).collect();
-        println!("\tAudio Modes Available: {}", names.join(", "));
-        println!(
-            "\tRemember Mode: {}",
-            if device.remember_audio_mode()? {
-                "on"
-            } else {
-                "off"
-            }
-        );
-    }
-    print_settings(device, status.device_id)
+        Ok(vec![
+            ("Audio Mode", name.to_owned()),
+            ("Audio Modes Available", names.join(", ")),
+            ("Remember Mode", on_off(device.remember_audio_mode()?)),
+        ])
+    })?;
+    print_settings(device, id, x)
 }
 
-/// The settings decoded on the QC Ultra (firmware 1.6.7), each printed
-/// only on the devices known to have it.
-fn print_settings(device: &mut BoseDevice, device_id: u16) -> Result<()> {
-    let on_off = |on: bool| if on { "on" } else { "off" };
-    if bose_connect::has_equalizer(device_id) {
+fn on_off(on: bool) -> String {
+    if on { "on" } else { "off" }.to_owned()
+}
+
+/// Print a feature's lines, read by `read`, when the device has the
+/// feature. With `--experimental`, also when nobody has tested it on
+/// this device: the lines are then marked, and a failed read is shown
+/// instead of stopping the status.
+fn show(
+    device: &mut BoseDevice,
+    device_id: u16,
+    feature: Feature,
+    experimental: bool,
+    read: impl FnOnce(&mut BoseDevice) -> Result<Vec<(&'static str, String)>>,
+) -> Result<()> {
+    match profile::support(device_id, feature) {
+        Support::Supported => {
+            for (label, value) in read(device)? {
+                println!("\t{label}: {value}");
+            }
+        }
+        Support::Unknown if experimental => match read(device) {
+            Ok(lines) => {
+                for (label, value) in lines {
+                    println!("\t{label}: {value} (experimental)");
+                }
+            }
+            Err(e) => println!("\tExperimental {}: no answer ({e:#})", feature.name()),
+        },
+        _ => {}
+    }
+    Ok(())
+}
+
+/// The settings decoded on the QC Ultra (firmware 1.6.7) and the NC 700
+/// (firmware 1.8.2), each printed only on the devices known to have it.
+fn print_settings(device: &mut BoseDevice, id: u16, x: bool) -> Result<()> {
+    show(device, id, Feature::Equalizer, x, |device| {
         let bands: Vec<String> = device
             .equalizer()?
             .iter()
             .map(|b| format!("{}={}", eq_band_name(b.band), b.value))
             .collect();
-        println!("\tEqualizer: {}", bands.join(", "));
-    }
-    if bose_connect::has_immersive_audio(device_id) {
+        Ok(vec![("Equalizer", bands.join(", "))])
+    })?;
+    show(device, id, Feature::ImmersiveAudio, x, |device| {
         let immersive = match device.immersive_audio()? {
             ImmersiveAudio::Off => "off",
             ImmersiveAudio::Still => "still",
             ImmersiveAudio::Motion => "motion",
         };
-        println!("\tImmersive Audio: {immersive}");
-    }
-    if bose_connect::has_battery_prompt(device_id) {
-        println!("\tBattery Prompt: {}", on_off(device.battery_prompt()?));
-    }
-    if bose_connect::has_auto_play_pause(device_id) {
-        println!("\tAuto Play/Pause: {}", on_off(device.auto_play_pause()?));
-    }
-    if bose_connect::has_auto_answer(device_id) {
-        println!(
-            "\tAuto Answer Calls: {}",
-            on_off(device.auto_answer_calls()?)
-        );
-    }
-    if bose_connect::has_shortcut(device_id) {
+        Ok(vec![("Immersive Audio", immersive.to_owned())])
+    })?;
+    show(device, id, Feature::BatteryPrompt, x, |device| {
+        Ok(vec![("Battery Prompt", on_off(device.battery_prompt()?))])
+    })?;
+    show(device, id, Feature::AutoPlayPause, x, |device| {
+        Ok(vec![("Auto Play/Pause", on_off(device.auto_play_pause()?))])
+    })?;
+    show(device, id, Feature::AutoAnswer, x, |device| {
+        Ok(vec![(
+            "Auto Answer Calls",
+            on_off(device.auto_answer_calls()?),
+        )])
+    })?;
+    show(device, id, Feature::Shortcut, x, |device| {
         let shortcut = match device.shortcut()? {
             ShortcutAction::BatteryLevel => "battery",
             ShortcutAction::ImmersiveAudio => "immersive",
@@ -894,32 +932,58 @@ fn print_settings(device: &mut BoseDevice, device_id: u16) -> Result<()> {
             ShortcutAction::ToggleWakeWord => "wake-word",
             ShortcutAction::Off => "off",
         };
-        println!("\tShortcut: {shortcut}");
-    }
-    if bose_connect::has_noise_cancelling_steps(device_id) {
+        Ok(vec![("Shortcut", shortcut.to_owned())])
+    })?;
+    show(device, id, Feature::NoiseCancellingSteps, x, |device| {
         let nc = device.noise_cancelling_steps()?;
-        println!(
-            "\tNoise Cancelling: {}/{}",
-            nc.level(),
-            nc.steps.saturating_sub(1)
-        );
-        println!("\tNoise Cancelling Favorites: {}", {
-            let favorites = device.noise_cancelling_favorites()?;
-            favorites
-                .levels(nc.steps)
-                .iter()
-                .map(u8::to_string)
-                .collect::<Vec<_>>()
-                .join(",")
-        });
-    }
-    if bose_connect::has_nc_settings(device_id) {
-        let on_off = |on: bool| if on { "on" } else { "off" };
-        println!(
-            "\tRemember Last Noise Cancelling: {}",
-            on_off(device.remember_noise_cancelling()?)
-        );
-        println!("\tMotion Auto-Off: {}", on_off(device.motion_auto_off()?));
+        let favorites: Vec<String> = device
+            .noise_cancelling_favorites()?
+            .levels(nc.steps)
+            .iter()
+            .map(u8::to_string)
+            .collect();
+        Ok(vec![
+            (
+                "Noise Cancelling",
+                format!("{}/{}", nc.level(), nc.steps.saturating_sub(1)),
+            ),
+            ("Noise Cancelling Favorites", favorites.join(",")),
+        ])
+    })?;
+    show(device, id, Feature::NcSettings, x, |device| {
+        Ok(vec![
+            (
+                "Remember Last Noise Cancelling",
+                on_off(device.remember_noise_cancelling()?),
+            ),
+            ("Motion Auto-Off", on_off(device.motion_auto_off()?)),
+        ])
+    })
+}
+
+/// Check that `feature` may be used on this device and return its
+/// product id; see [`check_feature`].
+fn require(device: &mut BoseDevice, feature: Feature, experimental: bool) -> Result<u16> {
+    let (device_id, _) = device.device_id()?;
+    check_feature(device_id, feature, experimental)?;
+    Ok(device_id)
+}
+
+/// Refuse a feature the device is known not to have, and one nobody
+/// has tested on it unless `--experimental` was given; warn when it
+/// was.
+fn check_feature(device_id: u16, feature: Feature, experimental: bool) -> Result<()> {
+    let product = profile::product_name(device_id);
+    let name = feature.name();
+    match profile::support(device_id, feature) {
+        Support::Supported => {}
+        Support::Unsupported => bail!("the {product} does not support {name}"),
+        Support::Unknown if experimental => {
+            eprintln!("warning: {name} is not verified on the {product}; trying it (experimental)");
+        }
+        Support::Unknown => {
+            bail!("{name} is not verified on the {product}; pass --experimental to try it")
+        }
     }
     Ok(())
 }
@@ -932,11 +996,8 @@ fn eq_band_name(band: EqBand) -> &'static str {
     }
 }
 
-fn do_set_audio_mode(device: &mut BoseDevice, mode: &str) -> Result<()> {
-    let (device_id, _) = device.device_id()?;
-    if !bose_connect::has_audio_modes(device_id) {
-        bail!("this device does not have audio modes");
-    }
+fn do_set_audio_mode(device: &mut BoseDevice, mode: &str, experimental: bool) -> Result<()> {
+    require(device, Feature::AudioModes, experimental)?;
     let modes = device.audio_modes()?;
     let (index, name) = modes
         .iter()
@@ -954,19 +1015,16 @@ fn do_set_audio_mode(device: &mut BoseDevice, mode: &str) -> Result<()> {
 }
 
 /// Every audio-mode slot, on a device with custom audio modes.
-fn custom_mode_slots(device: &mut BoseDevice) -> Result<Vec<AudioModeSlot>> {
-    let (device_id, _) = device.device_id()?;
-    if !bose_connect::has_custom_audio_modes(device_id) {
-        bail!("this device does not have custom audio modes");
-    }
-    (0..bose_connect::profile::audio_mode_slots(device_id))
+fn custom_mode_slots(device: &mut BoseDevice, experimental: bool) -> Result<Vec<AudioModeSlot>> {
+    let device_id = require(device, Feature::CustomAudioModes, experimental)?;
+    (0..profile::audio_mode_slots(device_id))
         .map(|index| Ok(device.audio_mode_slot(index)?))
         .collect()
 }
 
-fn do_save_mode(device: &mut BoseDevice, settings: &str) -> Result<()> {
+fn do_save_mode(device: &mut BoseDevice, settings: &str, experimental: bool) -> Result<()> {
     let changes = parse_mode_settings(settings)?;
-    let slots = custom_mode_slots(device)?;
+    let slots = custom_mode_slots(device, experimental)?;
     let existing = slots.iter().find(|slot| {
         slot.mode
             .as_ref()
@@ -988,8 +1046,8 @@ fn do_save_mode(device: &mut BoseDevice, settings: &str) -> Result<()> {
     Ok(())
 }
 
-fn do_delete_mode(device: &mut BoseDevice, wanted: &str) -> Result<()> {
-    let slots = custom_mode_slots(device)?;
+fn do_delete_mode(device: &mut BoseDevice, wanted: &str, experimental: bool) -> Result<()> {
+    let slots = custom_mode_slots(device, experimental)?;
     let (slot, mode) = slots
         .iter()
         .filter_map(|slot| Some((slot, slot.mode.as_ref()?)))
@@ -1446,16 +1504,6 @@ fn parse_nc_favorites(s: &str) -> Result<Vec<u8>> {
         .collect()
 }
 
-/// Refuse `setting` on devices that are not the NC 700 rather than
-/// writing a function they were never asked about.
-fn require_nc_settings(device: &mut BoseDevice, setting: &str) -> Result<()> {
-    let (device_id, _) = device.device_id()?;
-    if !bose_connect::has_nc_settings(device_id) {
-        bail!("--{setting} is only known to work on the NC 700 Headphones");
-    }
-    Ok(())
-}
-
 fn parse_voice_prompts(s: &str) -> Result<bool> {
     Ok(match s {
         "on" => true,
@@ -1595,15 +1643,6 @@ fn parse_media_key(s: &str) -> Result<bose_connect::MediaKey> {
         .ok_or_else(|| anyhow::anyhow!("invalid media key argument: {s}"))
 }
 
-/// Refuse party-mode commands on devices without them.
-fn require_party_mode(device: &mut BoseDevice) -> Result<()> {
-    let (device_id, _) = device.device_id()?;
-    if !bose_connect::has_party_mode(device_id) {
-        bail!("this device does not support party mode (SoundLink Color II only)");
-    }
-    Ok(())
-}
-
 fn party_mode_name(mode: PartyMode) -> &'static str {
     match mode {
         PartyMode::Off => "off",
@@ -1643,6 +1682,28 @@ fn describe_music(status: &bose_connect::MusicStatus) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn features_are_checked_in_three_states() {
+        use bose_connect::Feature;
+        const QC_ULTRA_HEADPHONES: u16 = 0x4066;
+        const SOUNDLINK_COLOR_II: u16 = 0x400d;
+        let err = |id, f, x| super::check_feature(id, f, x).unwrap_err().to_string();
+        // Supported: allowed without the flag.
+        assert!(super::check_feature(QC_ULTRA_HEADPHONES, Feature::SelfVoice, false).is_ok());
+        // Unsupported: refused, even with the flag.
+        assert_eq!(
+            err(SOUNDLINK_COLOR_II, Feature::SelfVoice, true),
+            "the SoundLink Color II does not support self voice"
+        );
+        // Unknown: refused without the flag, allowed with it.
+        assert_eq!(
+            err(0x4099, Feature::Equalizer, false),
+            "equalizer is not verified on the Bose product 0x4099; \
+             pass --experimental to try it"
+        );
+        assert!(super::check_feature(0x4099, Feature::Equalizer, true).is_ok());
+    }
+
     #[test]
     fn link_lost_errors_are_not_retried() {
         use std::io::{Error, ErrorKind};
@@ -1731,14 +1792,14 @@ mod tests {
         let mut cmd = Cli::command();
         cmd.build();
         let in_group = commands().len();
-        // Every argument except the address, the modifiers --channel and
-        // --party-source, --help and --version.
+        // Every argument except the address, the modifiers --channel,
+        // --experimental and --party-source, --help and --version.
         let all = cmd
             .get_arguments()
             .filter(|a| {
                 !matches!(
                     a.get_id().as_str(),
-                    "address" | "channel" | "party_source" | "help" | "version"
+                    "address" | "channel" | "experimental" | "party_source" | "help" | "version"
                 )
             })
             .count();

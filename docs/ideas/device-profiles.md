@@ -210,3 +210,19 @@ The next step moved the differences that were still scattered:
   `volume_subscription` (QC Ultra, NC 700), `avrcp_player` (the GUI's
   local media player, SoundLink Color II) and `speaker` (the GUI's
   speaker icon, SoundLink Color II).
+
+The CLI then used the three states:
+
+* A setter checks its feature with `check_feature`: `Supported` runs,
+  `Unsupported` is refused (`the <product> does not support
+  <feature>`), and `Unknown` is refused unless `--experimental` is
+  given, when it runs with a warning on stderr.
+* `--device-status` prints a `Supported` setting as before and skips an
+  `Unsupported` one. With `--experimental` it also reads the `Unknown`
+  ones, marks them `(experimental)`, and prints a failed read as
+  `no answer` instead of stopping.
+* Setters that had no check before (equalizer, immersive audio, battery
+  prompt, automatic play and pause, automatic call answering, shortcut)
+  now have one, so an unknown product needs `--experimental` for them.
+* `Feature::name()` and `profile::product_name()` give the messages
+  their words.
