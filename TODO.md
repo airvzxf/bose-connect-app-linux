@@ -26,10 +26,6 @@ history; the captures behind each protocol item are in
 - [ ] macOS and Windows: only `connection.rs` (the BlueZ RFCOMM
       socket) and the BlueZ audio state need a platform shim.
 
-## QA
-
-- [ ] Coverage reporting (cargo-llvm-cov) on the protocol module.
-
 ## Ideas (not decisions)
 
 - [ ] Device profiles: spike

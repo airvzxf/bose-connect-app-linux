@@ -39,6 +39,17 @@ cargo +nightly fuzz run parse_hex_packet -- -max_total_time=60
 cargo +nightly fuzz run parse_bdaddr -- -max_total_time=60
 ```
 
+## Coverage
+
+The non-blocking `coverage` CI job measures the library's tests with
+cargo-llvm-cov and writes the per-file table (`protocol.rs` included)
+to the job summary, plus `lcov.info` as an artifact. Locally:
+
+```bash
+cargo llvm-cov -p bose-connect --all-targets            # table
+cargo llvm-cov -p bose-connect --all-targets --open     # HTML report
+```
+
 ## Repository layout
 
 See `README.md` for the layout diagram. The short version:
