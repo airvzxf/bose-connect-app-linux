@@ -6,6 +6,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+### Added
+
+* Library examples: `device_tour` in Rust and `device_info.py` in Python
+  with `ctypes`.
+
 ### Fixed
 
 * `--remove-device`, `--connect-device` and `--disconnect-device` wait

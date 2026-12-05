@@ -52,10 +52,31 @@ jobs:
           ' results.sarif > results-fixed.sarif
           mv results-fixed.sarif results.sarif
 
-      - name: Upload SARIF results file
+      # Code scanning accepts at most 20 runs per file, and the tools for
+      # Python bring the report to 24. All runs of one tool stay in the
+      # same file: a second upload of a tool replaces its first one.
+      - name: Split the SARIF file in two
+        run: |
+          set -euo pipefail
+          for half in 0 1; do
+            jq --argjson half "$half" '
+              ([.runs[].tool.driver.name] | unique) as $tools
+              | .runs |= map(select(
+                  .tool.driver.name as $name
+                  | ($tools | index($name)) % 2 == $half))
+            ' results.sarif > "results-$half.sarif"
+          done
+
+      - name: Upload SARIF results file (1 of 2)
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
-          sarif_file: results.sarif
+          sarif_file: results-0.sarif
           # Dedicated category so the Codacy run does not collide with the
           # CodeQL workflow (which uploads to the default `codeql` category).
+          category: codacy
+
+      - name: Upload SARIF results file (2 of 2)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: results-1.sarif
           category: codacy

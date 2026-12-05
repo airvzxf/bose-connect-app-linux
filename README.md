@@ -39,6 +39,7 @@ in the [`main`][main-branch] branch's history
 │   │   │   ├── address.rs    # Bluetooth address parsing
 │   │   │   ├── ffi.rs        # C ABI surface (cfg(feature = "ffi"))
 │   │   │   └── bin/probe.rs  # sanity-probe binary
+│   │   ├── examples/         # Rust and Python (ctypes) examples
 │   │   ├── tests/
 │   │   │   └── protocol_roundtrip.rs  # UnixStream-backed round-trip tests
 │   │   ├── cbindgen.toml     # C header generation config
@@ -199,10 +200,16 @@ ls crates/bose-connect/bose_connect.h
 Build a shared library for non-Rust consumers:
 
 ```bash
-cargo build --release -p bose-connect \
-  --crate-type cdylib
+cargo build --release -p bose-connect
 
 # The resulting .so is at target/release/libbose_connect.so
+```
+
+[`device_info.py`](crates/bose-connect/examples/device_info.py) uses it
+from Python with `ctypes`:
+
+```bash
+python3 crates/bose-connect/examples/device_info.py AA:BB:CC:DD:EE:FF
 ```
 
 ## Build and Installation
