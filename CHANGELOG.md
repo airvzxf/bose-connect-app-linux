@@ -12,6 +12,9 @@ the project uses [Semantic Versioning](https://semver.org/).
   with `ctypes`.
 * `util::parse_hex_packet()` in the library: the parser of
   `--send-packet`, shared by the CLI and the C API.
+* `Dockerfile` that builds the CLI and the C library without a local
+  Rust toolchain: `docker build --target artifacts --output
+  type=local,dest=dist .`
 
 ### Fixed
 

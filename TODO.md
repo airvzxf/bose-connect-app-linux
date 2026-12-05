@@ -21,8 +21,6 @@ history; the captures behind each protocol item are in
 
 ## Portability
 
-- [ ] Docker image for the Rust build (`libbluetooth-dev` is the
-      only system dependency of the CLI).
 - [ ] macOS and Windows: only `connection.rs` (the BlueZ RFCOMM
       socket) and the BlueZ audio state need a platform shim.
 

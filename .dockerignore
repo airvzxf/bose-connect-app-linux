@@ -1,0 +1,7 @@
+# Keep the build context small and the image independent of local
+# builds.
+.git
+**/target
+.idea
+.vscode
+dist

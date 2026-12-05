@@ -190,6 +190,24 @@ jobs:
       - run: cargo fuzz run parse_hex_packet -- -max_total_time=60
       - run: cargo fuzz run parse_bdaddr -- -max_total_time=60
 
+  docker:
+    name: 'T2 · Docker image (CLI + C library)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Builds the `Dockerfile` the README documents and checks that it
+    # exports every file a release ships.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --target artifacts --output type=local,dest=dist .
+      - name: Check the exported files
+        run: |
+          set -euo pipefail
+          ls -la dist
+          test -s dist/libbose_connect.so
+          test -s dist/libbose_connect.a
+          grep -q 'bose_' dist/bose_connect.h
+          ./dist/bose-connect-app-linux --version
+
   deb:
     name: 'T2 · Debian package (Ubuntu 26.04)'
     runs-on: ubuntu-latest

@@ -28,3 +28,12 @@ updates:
     commit-message:
       prefix: "ci"
     labels: ["dependencies", "ci"]
+
+  # The Rust base image of the `Dockerfile` (tag and digest).
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
+    labels: ["dependencies"]
