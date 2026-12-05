@@ -1,0 +1,32 @@
+[package]
+name = "bose-connect-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bose-connect = { path = "../crates/bose-connect", default-features = false }
+
+# Its own workspace, so the stable gauntlet (`cargo ... --workspace`)
+# never builds these nightly-only targets.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "parse_hex_packet"
+path = "fuzz_targets/parse_hex_packet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_bdaddr"
+path = "fuzz_targets/parse_bdaddr.rs"
+test = false
+doc = false
+bench = false

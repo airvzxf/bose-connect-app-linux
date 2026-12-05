@@ -539,7 +539,7 @@ pub extern "C" fn bose_connect_send_packet(
 ) -> BoseFfiResult {
     run_block(handle, |h| {
         let hex = cstr_required(hex_packet, "hex_packet")?;
-        let bytes = parse_hex_packet(hex.as_str())?;
+        let bytes = crate::util::parse_hex_packet(hex.as_str())?;
         let received = p::send_packet(&mut h.conn, &bytes)?;
 
         let n = received.len().min(out_received_cap);
@@ -618,30 +618,6 @@ fn write_cstr(out: *mut c_char, out_len: usize, s: &str) -> Result<(), BoseError
         std::ptr::write(out.add(take), 0);
     }
     Ok(())
-}
-
-fn parse_hex_packet(s: &str) -> Result<Vec<u8>, BoseError> {
-    let s = s.trim();
-    if s.len() % 2 != 0 {
-        return Err(BoseError::InvalidArgument(format!(
-            "hex packet length {} is odd",
-            s.len()
-        )));
-    }
-    let bytes_str = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes_str.len() / 2);
-    let mut i = 0;
-    while i < bytes_str.len() {
-        let pair = [bytes_str[i], bytes_str[i + 1]];
-        let b = crate::util::str_to_byte(&pair).ok_or_else(|| {
-            BoseError::InvalidArgument(format!(
-                "hex packet contains non-hex characters near position {i}"
-            ))
-        })?;
-        out.push(b);
-        i += 2;
-    }
-    Ok(out)
 }
 
 // Suppress dead-code warnings for items used only through cbindgen.

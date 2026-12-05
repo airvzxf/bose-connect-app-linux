@@ -1391,7 +1391,7 @@ fn do_device_id(device: &mut BoseDevice) -> Result<()> {
 }
 
 fn do_send_packet(device: &mut BoseDevice, hex: &str) -> Result<()> {
-    let bytes = parse_hex_packet(hex)?;
+    let bytes = bose_connect::util::parse_hex_packet(hex)?;
     let received = bose_connect::protocol::send_packet(device.connection(), &bytes)?;
     print!("Received package:\n\t");
     for b in &received {
@@ -1614,31 +1614,6 @@ fn party_mode_name(mode: PartyMode) -> &'static str {
 
 fn parse_address(s: &str) -> Result<BdAddr> {
     BdAddr::from_canonical(s).ok_or_else(|| anyhow::anyhow!("invalid bluetooth address: {s}"))
-}
-
-fn parse_hex_packet(s: &str) -> Result<Vec<u8>> {
-    let s = s.trim();
-    if !s.len().is_multiple_of(2) {
-        bail!("hex packet length {} is odd", s.len());
-    }
-    let bytes_str = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes_str.len() / 2);
-    let mut i = 0;
-    while i < bytes_str.len() {
-        let pair = [bytes_str[i], bytes_str[i + 1]];
-        let b = bose_connect::util::str_to_byte(&pair)
-            .ok_or_else(|| anyhow::anyhow!("hex packet contains non-hex characters near {i}"))?;
-        out.push(b);
-        i += 2;
-    }
-    Ok(out)
-}
-
-#[allow(dead_code)]
-fn _silence_unused_for_fuzz_targets(s: &str) {
-    // Reserved hook so we can later add `cargo-fuzz` harnesses
-    // without touching the imports above.
-    let _ = parse_hex_packet(s);
 }
 
 /// The `--music-status` report, one field per line.

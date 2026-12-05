@@ -10,6 +10,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 * Library examples: `device_tour` in Rust and `device_info.py` in Python
   with `ctypes`.
+* `util::parse_hex_packet()` in the library: the parser of
+  `--send-packet`, shared by the CLI and the C API.
 
 ### Fixed
 
