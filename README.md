@@ -244,7 +244,7 @@ and the command line tool:
 sudo apt install ./audiovek_*.deb
 ```
 
-On Fedora 44, enable the [COPR repository][copr] and install the
+On Fedora 44 or 45, enable the [COPR repository][copr] and install the
 package you need:
 
 ```bash

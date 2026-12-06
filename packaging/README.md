@@ -1,8 +1,8 @@
 # Packaging
 
 The GUI needs GTK 4.22, libadwaita 1.9 and GLib 2.88 or newer. Arch
-Linux (and CachyOS, Manjaro), Ubuntu 26.04 and Fedora 44 ship them;
-Debian 13 does not.
+Linux (and CachyOS, Manjaro), Ubuntu 26.04 and Fedora 44 and 45 ship
+them; Debian 13 does not.
 
 The Debian package and the Arch package `audiovek-gui` install:
 
@@ -93,8 +93,8 @@ rpmbuild -ba audiovek.spec
 # → ~/rpmbuild/RPMS/x86_64/audiovek-{gui,cli}-<version>-1.fc44.x86_64.rpm
 ```
 
-The COPR project is `airvzxf/audiovek`, with the
-`fedora-44-x86_64` and `fedora-44-aarch64` chroots. It needs "Enable
+The COPR project is `airvzxf/audiovek`, with the `fedora-44` and
+`fedora-45` chroots for `x86_64` and `aarch64`. It needs "Enable
 internet access during builds", and a new build takes the raw URL of
 the spec on `main`, which COPR downloads together with the tarball it
 names:
