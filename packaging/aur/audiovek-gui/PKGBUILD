@@ -36,7 +36,7 @@ optdepends=(
     'wireplumber: 44.1 kHz for Bluetooth speakers in party mode'
 )
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('5978ccd282861293532be28d065e6830e7c17d2f2eca1169608de4ba2da8aa0a')
 
 _srcdir="audiovek-${pkgver}"
 
