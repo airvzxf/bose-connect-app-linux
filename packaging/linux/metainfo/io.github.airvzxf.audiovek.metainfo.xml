@@ -13,7 +13,9 @@
   <summary xml:lang="es">Controla unos audífonos Bose QuietComfort o SoundLink sobre RFCOMM</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
-  <developer_name>Israel Roldan</developer_name>
+  <developer id="io.github.airvzxf">
+    <name>Israel Roldan</name>
+  </developer>
   <update_contact>israel.alberto.rv@gmail.com</update_contact>
   <url type="homepage">https://github.com/airvzxf/audiovek</url>
   <url type="bugtracker">https://github.com/airvzxf/audiovek/issues</url>
@@ -54,7 +56,8 @@
     <keyword>libadwaita</keyword>
   </keywords>
   <replaces>
-    <id>com.airvzxf.audiovek-gui</id>
+    <id>com.airvzxf.bose-connect-gui</id>
+    <id>io.github.airvzxf.bose-connect-app-linux</id>
   </replaces>
   <launchable type="desktop-id">io.github.airvzxf.audiovek.desktop</launchable>
   <screenshots>
@@ -67,9 +70,6 @@
   <provides>
     <binary>audiovek-gui</binary>
   </provides>
-  <replaces>
-    <id>io.github.airvzxf.bose-connect-app-linux</id>
-  </replaces>
   <releases>
     <release version="0.11.0" date="2026-12-05" urgency="medium">
       <description>

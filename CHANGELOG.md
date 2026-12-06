@@ -10,6 +10,15 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 * Packaging: the COPR repository also builds for Fedora 45.
 
+### Fixed
+
+* The AppStream metadata passes `appstreamcli validate` again: the
+  old application ids `com.airvzxf.bose-connect-gui` and
+  `io.github.airvzxf.bose-connect-app-linux` share one `<replaces>`
+  block (the first one had been renamed to an id that never existed),
+  and the developer is named in a `<developer>` block. CI validates
+  the metadata and the desktop file.
+
 ## [0.11.0][] - 2026-12-05
 
 ### Added

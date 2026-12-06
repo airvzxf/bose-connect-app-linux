@@ -276,8 +276,13 @@ jobs:
       RUSTDOCFLAGS: "-D warnings"
     steps:
       - name: Install GTK 4 / libadwaita
-        run: pacman -Syu --noconfirm --needed git gtk4 libadwaita
+        run: pacman -Syu --noconfirm --needed git gtk4 libadwaita appstream desktop-file-utils
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate the AppStream metadata and the desktop file
+        run: |
+          appstreamcli validate --no-net --pedantic \
+              packaging/linux/metainfo/io.github.airvzxf.audiovek.metainfo.xml
+          desktop-file-validate packaging/linux/desktop/audiovek-gui.desktop
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
