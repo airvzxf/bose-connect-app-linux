@@ -351,9 +351,9 @@ code or `no answer`:
 ```text
 $ bose-connect-app-linux --probe AA:BB:CC:DD:EE:FF
 Probe of Bose product 0x4021, firmware 1.2.3:
-	self voice: > 01 0b 01 00 < 01 0b 03 03 01 02 0f
-	equalizer: > 01 07 01 00 < 01 07 04 01 05 (error 0x05)
-	...
+    self voice: > 01 0b 01 00 < 01 0b 03 03 01 02 0f
+    equalizer: > 01 07 01 00 < 01 07 04 01 05 (error 0x05)
+    ...
 ```
 
 A reply suggests the feature is there; an error code suggests it is
