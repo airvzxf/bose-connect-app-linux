@@ -243,3 +243,16 @@ The GUI then used them too:
   reply leaves it empty instead of counting as a lost connection.
 * The list of speakers to join in party mode still offers only the
   products where party mode was tested.
+
+Then the explicit probe the spike suggested:
+
+* `--probe` sends the read request (`<block> <function> 01 00`) of
+  every function behind an `Unknown` feature
+  (`Feature::probe_functions`) on one connection, and prints each
+  request with the whole reply packet, the ERROR code or `no answer`.
+  `protocol::probe` returns ERROR packets instead of failing, since
+  they are the evidence.
+* Custom audio modes (a write) and the pause key (an action that can
+  lock media control) have no read request and are never probed.
+* The output is a hint, not a verdict: a profile entry still needs a
+  capture of the feature working or being refused.

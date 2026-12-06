@@ -428,6 +428,32 @@ pub fn send_packet<I: BoseIo>(io: &mut I, send: &[u8]) -> BoseResult<Vec<u8>> {
     Ok(buf)
 }
 
+/// Send the read request `<block> <function> 01 00` and return the
+/// device's whole reply packet, header included, for the record.
+///
+/// Unlike the getters, an ERROR packet (operator `04`) is returned as
+/// it is, not turned into [`BoseError::DeviceError`]: the error code is
+/// the evidence a probe looks for. Notifications of other functions and
+/// PROCESSING packets are skipped, as in the getters. A device that
+/// does not answer gives the receive timeout as an error.
+///
+/// Used by [`crate::profile::Feature::probe_functions`] to test the
+/// features nobody has verified on a product.
+pub fn probe<I: BoseIo>(io: &mut I, block: u8, function: u8) -> BoseResult<Vec<u8>> {
+    io.bose_send(&[block, function, 0x01, 0x00])?;
+    for _ in 0..MAX_UNSOLICITED_PACKETS {
+        let (header, payload) = read_packet(io)?;
+        if header[0] != block || header[1] != function || header[BYTES_POSITION_2] == OP_PROCESSING
+        {
+            continue;
+        }
+        let mut packet = header.to_vec();
+        packet.extend_from_slice(&payload);
+        return Ok(packet);
+    }
+    Err(BoseError::AckMismatch)
+}
+
 /// `int get_device_id(int sock, unsigned int *device_id, unsigned int *index)`
 /// in `based.c`.
 pub fn get_device_id<I: BoseIo>(io: &mut I) -> BoseResult<(u16, u8)> {

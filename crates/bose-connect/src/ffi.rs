@@ -756,6 +756,11 @@ mod tests {
         for n in 0..=14 {
             let f = feature_from_c(n).expect("every number up to 14 is a feature");
             assert_eq!(feature_to_c(f), n);
+            assert_eq!(
+                Feature::ALL[n as usize],
+                f,
+                "Feature::ALL follows the C numbers"
+            );
         }
         for n in [-1, 15, 255, c_int::MIN, c_int::MAX] {
             assert_eq!(feature_from_c(n), None);

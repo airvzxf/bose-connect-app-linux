@@ -445,6 +445,12 @@ struct Cli {
     #[arg(help_heading = "Advanced", long = "experimental")]
     experimental: bool,
 
+    /// Read every feature nobody has tested on this device and print
+    /// each request and reply, as evidence for its profile. Only read
+    /// requests are sent; nothing on the device changes.
+    #[arg(help_heading = "Advanced", long = "probe", group = "command")]
+    probe: bool,
+
     /// Send a raw hex packet (e.g. `0a1b2c3d`) and print the response.
     #[arg(
         help_heading = "Advanced",
@@ -612,6 +618,8 @@ fn dispatch(cli: Cli) -> Result<()> {
         do_delete_mode(&mut device, mode, x)?;
     } else if let Some(hex) = cli.send_packet.as_deref() {
         do_send_packet(&mut device, hex)?;
+    } else if cli.probe {
+        do_probe(&mut device)?;
     } else if let Some(level) = cli.set_volume {
         let max = device.set_volume(level)?;
         println!("Volume: {} (device scale max {})", level, max);
@@ -1459,6 +1467,71 @@ fn do_send_packet(device: &mut BoseDevice, hex: &str) -> Result<()> {
     Ok(())
 }
 
+/// Send the read requests of every feature whose support on this
+/// product is unknown, and print each request with the reply, an ERROR
+/// code or the lack of an answer. Features already verified are not
+/// asked again.
+fn do_probe(device: &mut BoseDevice) -> Result<()> {
+    let (id, _) = device.device_id()?;
+    let firmware = device.firmware_version()?;
+    // An unknown product's name already carries its id.
+    let product = match profile::lookup(id) {
+        Some(p) => format!("{} (0x{id:04x})", p.name),
+        None => profile::product_name(id),
+    };
+    println!("Probe of {product}, firmware {firmware}:");
+    let mut unknown = 0;
+    for feature in Feature::ALL {
+        if profile::support(id, feature) != Support::Unknown {
+            continue;
+        }
+        unknown += 1;
+        let functions = feature.probe_functions();
+        if functions.is_empty() {
+            println!("\t{}: not probed (no read request)", feature.name());
+            continue;
+        }
+        for &(block, function) in functions {
+            let result = bose_connect::protocol::probe(device.connection(), block, function);
+            println!(
+                "\t{}: {}",
+                feature.name(),
+                describe_probe(block, function, &result)
+            );
+        }
+    }
+    if unknown == 0 {
+        println!("\tEvery feature is verified on this product; nothing to probe.");
+    }
+    Ok(())
+}
+
+/// One probe result as `> request < reply`, with the ERROR code
+/// spelled out, or `no answer` with the reason.
+fn describe_probe(block: u8, function: u8, result: &bose_connect::BoseResult<Vec<u8>>) -> String {
+    let request = format!("> {block:02x} {function:02x} 01 00");
+    match result {
+        Ok(reply) => {
+            let hex: Vec<String> = reply.iter().map(|b| format!("{b:02x}")).collect();
+            let mut line = format!("{request} < {}", hex.join(" "));
+            if reply.get(2) == Some(&0x04) {
+                let code = reply.get(4).copied().unwrap_or(0);
+                line.push_str(&format!(" (error 0x{code:02x})"));
+            }
+            line
+        }
+        Err(bose_connect::BoseError::Io(e))
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ) =>
+        {
+            format!("{request}: no answer")
+        }
+        Err(e) => format!("{request}: no answer ({e})"),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Parsing helpers. Mirror the C `do_set_*` argument parsers so the
 // operator-facing error messages match the original CLI.
@@ -1760,6 +1833,29 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn describe_probe_shows_the_request_the_reply_and_the_error_code() {
+        let ok = Ok(vec![0x01, 0x18, 0x03, 0x01, 0x01]);
+        assert_eq!(
+            super::describe_probe(0x01, 0x18, &ok),
+            "> 01 18 01 00 < 01 18 03 01 01"
+        );
+        let error = Ok(vec![0x01, 0x06, 0x04, 0x01, 0x05]);
+        assert_eq!(
+            super::describe_probe(0x01, 0x06, &error),
+            "> 01 06 01 00 < 01 06 04 01 05 (error 0x05)"
+        );
+        let none = Err(bose_connect::BoseError::AckMismatch);
+        assert!(super::describe_probe(0x01, 0x0b, &none).starts_with("> 01 0b 01 00: no answer ("));
+        let timeout = Err(bose_connect::BoseError::Io(
+            std::io::ErrorKind::WouldBlock.into(),
+        ));
+        assert_eq!(
+            super::describe_probe(0x01, 0x07, &timeout),
+            "> 01 07 01 00: no answer"
+        );
+    }
     use clap::CommandFactory;
 
     const ADDRESS: &str = "AA:BB:CC:DD:EE:FF";
