@@ -213,7 +213,7 @@ jobs:
           ls -la dist
           test -s dist/libaudiovek.so
           test -s dist/libaudiovek.a
-          grep -q 'bose_' dist/audiovek.h
+          grep -q 'audiovek_' dist/audiovek.h
           ./dist/audiovek --version
 
   deb:

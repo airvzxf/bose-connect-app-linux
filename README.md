@@ -1,6 +1,7 @@
 # AudioVek
 
-> **Not an official app.** Bose is a trademark of Bose Corporation. AudioVek is not affiliated with or endorsed by Bose.
+> **Not an official app.** Bose is a trademark of Bose Corporation.
+> AudioVek is not affiliated with or endorsed by Bose.
 >
 > Formerly *Bose Connect App for Linux* (`bose-connect-app-linux`, crate
 > `bose-connect`).
@@ -324,13 +325,13 @@ The `.github/workflows/` directory contains:
 
 ## Coming from the C version
 
-| C source file       | Rust counterpart                                      |
-| ------------------- | ----------------------------------------------------- |
-| `src/main.c`        | `crates/audiovek-cli/src/main.rs`                 |
-| `src/library/based.c` | `crates/audiovek/src/protocol.rs`               |
-| `src/library/bluetooth.c` | `crates/audiovek/src/connection.rs` (+ `address.rs`) |
-| `src/library/util.c` | `crates/audiovek/src/util.rs`                    |
-| `src/library/based.h` (enums) | `crates/audiovek/src/types.rs`     |
+| C source file                 | Rust counterpart                                     |
+| ----------------------------- | ---------------------------------------------------- |
+| `src/main.c`                  | `crates/audiovek-cli/src/main.rs`                    |
+| `src/library/based.c`         | `crates/audiovek/src/protocol.rs`                    |
+| `src/library/bluetooth.c`     | `crates/audiovek/src/connection.rs` (+ `address.rs`) |
+| `src/library/util.c`          | `crates/audiovek/src/util.rs`                        |
+| `src/library/based.h` (enums) | `crates/audiovek/src/types.rs`                       |
 
 The commands of the C version send the same bytes, except where a
 capture on a real device showed that the C bytes were wrong; replies

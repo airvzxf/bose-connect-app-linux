@@ -71,12 +71,12 @@ See `README.md` for the layout diagram. The short version:
 The byte sequences in `protocol.rs` are translated line-for-line
 from the C source files in the `main` branch's git history:
 
-| Rust module                                   | C source                                |
-| --------------------------------------------- | --------------------------------------- |
-| `crates/audiovek/src/protocol.rs`        | `src/library/based.c`                   |
-| `crates/audiovek/src/connection.rs`      | `src/main.c::get_socket` + `init_connection` |
-| `crates/audiovek/src/address.rs`          | `src/library/bluetooth.c`               |
-| `crates/audiovek/src/util.rs`             | `src/library/util.c`                    |
+| Rust module                         | C source                                     |
+| ----------------------------------- | -------------------------------------------- |
+| `crates/audiovek/src/protocol.rs`   | `src/library/based.c`                        |
+| `crates/audiovek/src/connection.rs` | `src/main.c::get_socket` + `init_connection` |
+| `crates/audiovek/src/address.rs`    | `src/library/bluetooth.c`                    |
+| `crates/audiovek/src/util.rs`       | `src/library/util.c`                         |
 
 The replies are the exception: `protocol.rs` parses every reply
 from its `block, function, operator, length` header instead of a

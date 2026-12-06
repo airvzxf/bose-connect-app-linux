@@ -5,7 +5,8 @@ A GTK4 + libadwaita desktop front-end for the
 Bose QuietComfort / SoundLink headphone from a modern Linux desktop
 without vendor-supplied tooling — same byte-level protocol, modern UX.
 
-> Bose is a trademark of Bose Corporation. AudioVek is not affiliated with or endorsed by Bose.
+> Bose is a trademark of Bose Corporation. AudioVek is not
+> affiliated with or endorsed by Bose.
 
 ```text
 crates/audiovek-gui
