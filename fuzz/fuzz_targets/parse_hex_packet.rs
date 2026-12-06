@@ -3,7 +3,7 @@
 //! the same text.
 #![no_main]
 
-use bose_connect::util::parse_hex_packet;
+use audiovek::util::parse_hex_packet;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|s: &str| {

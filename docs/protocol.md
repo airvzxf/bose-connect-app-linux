@@ -2,7 +2,7 @@
 
 What is known about the protocol, packet by packet, with the device and
 firmware each observation comes from. The library implements it in
-`crates/bose-connect/src/protocol.rs`; each command below names the
+`crates/audiovek/src/protocol.rs`; each command below names the
 Rust call that sends it.
 
 Firmware-update notes (not part of the control protocol) stay in
@@ -123,7 +123,7 @@ method per command. Keep one `BoseDevice` for a whole session instead
 of reconnecting per command (see the SoundLink Color II limit).
 
 ```rust
-use bose_connect::{BoseDevice, BoseError, MediaKey};
+use audiovek::{BoseDevice, BoseError, MediaKey};
 
 fn main() -> Result<(), BoseError> {
     let mut device = BoseDevice::open("AA:BB:CC:DD:EE:FF")?;
@@ -145,9 +145,9 @@ transport, which is how the tests drive them over a `UnixStream`:
 
 ```rust
 use std::os::unix::net::UnixStream;
-use bose_connect::protocol::get_battery_level;
+use audiovek::protocol::get_battery_level;
 
-fn battery(stream: &mut UnixStream) -> bose_connect::BoseResult<u8> {
+fn battery(stream: &mut UnixStream) -> audiovek::BoseResult<u8> {
     get_battery_level(stream)
 }
 ```

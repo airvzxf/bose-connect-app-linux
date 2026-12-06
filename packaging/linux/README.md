@@ -5,22 +5,22 @@ desktop) need to find the application and render it in the
 application launcher, the notifications flow, and the
 `Discover` / GNOME Software store.
 
-* `bose-connect-gui.desktop`, installed as
-  `/usr/share/applications/io.github.airvzxf.bose-connect-app-linux.desktop`.
+* `audiovek-gui.desktop`, installed as
+  `/usr/share/applications/io.github.airvzxf.audiovek.desktop`.
   The launcher entry: `Name`, `Exec`, `Icon`, `StartupWMClass`,
   `DBusActivatable`, and the `Actions=` list. KDE Plasma 6 reads the
   `Actions` to populate the right-click "Show / Refresh" menu in the
   launcher.
-* `io.github.airvzxf.bose-connect-app-linux.metainfo.xml`, installed as
-  `/usr/share/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml`.
+* `io.github.airvzxf.audiovek.metainfo.xml`, installed as
+  `/usr/share/metainfo/io.github.airvzxf.audiovek.metainfo.xml`.
   AppStream metadata. KDE Discover, GNOME Software, elementary
   AppCenter, and Plasma's app launcher "About" pane all read this for
   description, screenshots, version, and changelog.
-* `bose-connect-gui.bash-completion`, installed as
-  `/usr/share/bash-completion/completions/bose-connect-gui`.
+* `audiovek-gui.bash-completion`, installed as
+  `/usr/share/bash-completion/completions/audiovek-gui`.
   Bash tab-completion for the binary's flags. The AUR recipe and the
   Debian package install it; the binary itself ships without a
-  builtin completion to keep `bose-connect-gui -h` discoverable.
+  builtin completion to keep `audiovek-gui -h` discoverable.
 
 ## Verifying on the build host
 
@@ -28,10 +28,10 @@ application launcher, the notifications flow, and the
 # Validate the AppStream XML against the spec
 appstreamcli validate \
     --no-net \
-    packaging/linux/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
+    packaging/linux/io.github.airvzxf.audiovek.metainfo.xml
 
 # Validate the .desktop against the freedesktop spec
-desktop-file-validate packaging/linux/bose-connect-gui.desktop
+desktop-file-validate packaging/linux/audiovek-gui.desktop
 ```
 
 The `cargo` smoke-test (`--headless`) does not exercise these

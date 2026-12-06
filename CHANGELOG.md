@@ -25,10 +25,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   group, marked "(experimental)"). An untested setting that does not
   answer is left empty instead of dropping the connection. Features
   the device is known not to have stay hidden.
-* `bose_connect_feature_support(device_id, feature)` in the C API: the
-  profile's three states as an integer (`BOSE_CONNECT_SUPPORT_SUPPORTED`,
+* `audiovek_feature_support(device_id, feature)` in the C API: the
+  profile's three states as an integer (`AUDIOVEK_SUPPORT_SUPPORTED`,
   `_UNSUPPORTED`, `_UNKNOWN`, or `_INVALID_FEATURE` for a number it does
-  not know), with one `BOSE_CONNECT_FEATURE_*` constant per feature.
+  not know), with one `AUDIOVEK_FEATURE_*` constant per feature.
 * Library examples: `device_tour` in Rust, `device_info.py` in Python
   with `ctypes`, and `feature_support.c` in C (built and run in CI).
 * `util::parse_hex_packet()` in the library: the parser of
@@ -47,6 +47,38 @@ the project uses [Semantic Versioning](https://semver.org/).
   `audio_mode_slots()` and `quirk()`. The CLI and the GUI read them
   instead of checking product ids or `has_audio_modes`; behaviour is
   unchanged.
+
+### Changed
+
+* The project is now called **AudioVek**. Bose is a trademark of Bose
+  Corporation; AudioVek is not affiliated with or endorsed by Bose.
+* Repository: `airvzxf/bose-connect-app-linux` → `airvzxf/audiovek`
+  (GitHub redirects the old URL).
+* Crates: `bose-connect` → `audiovek`, `bose-connect-cli` →
+  `audiovek-cli`, `bose-connect-gui` → `audiovek-gui`. The last
+  `bose-connect*` versions point here and are yanked.
+* Binaries: `bose-connect-app-linux` → `audiovek`, `bose-connect-gui`
+  → `audiovek-gui`, `bose-connect-probe` → `audiovek-probe`.
+* C API: `bose_connect.h` → `audiovek.h`, `libbose_connect` →
+  `libaudiovek`, functions `bose_connect_*` → `audiovek_*`, constants
+  `BOSE_CONNECT_*` → `AUDIOVEK_*`, `BoseConnectHandle` →
+  `AudiovekHandle`, `BOSE_CONNECT_HEADER_PATH` →
+  `AUDIOVEK_HEADER_PATH`.
+* Application id: `io.github.airvzxf.bose-connect-app-linux` →
+  `io.github.airvzxf.audiovek` (desktop file, metainfo, icons,
+  Flatpak). Flatpak users install the new id; the settings of the
+  old Flatpak are not moved.
+* Packages: COPR `airvzxf/audiovek` (it obsoletes `bose-connect`),
+  AUR `audiovek-cli` and `audiovek-gui`, Debian package `audiovek`.
+* Environment variables: `BOSE_CONNECT_GUI_SIMULATOR` →
+  `AUDIOVEK_GUI_SIMULATOR`, `BOSE_GUI_GRESOURCE` →
+  `AUDIOVEK_GUI_GRESOURCE`.
+* The window moves `~/.config/bose-connect/` to `~/.config/audiovek/`
+  and the WirePlumber drop-in `60-bose-connect-44100.conf` to
+  `60-audiovek-44100.conf` on its first start, when the new path does
+  not exist yet.
+* The `BoseDevice`, `BoseIo`, `BoseError` and other Rust types keep
+  their names: they name the devices.
 
 ### Fixed
 
@@ -557,7 +589,7 @@ First Rust release: a port of the original C implementation, with the
 `bose-connect` library, the `bose-connect-app-linux` CLI and a C FFI
 (`bose_connect.h`).
 
-[Unreleased]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/airvzxf/audiovek/compare/v0.10.0...HEAD
 [0.10.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.7.0...v0.8.0

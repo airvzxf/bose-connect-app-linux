@@ -3,7 +3,7 @@
 //! accepted address back as the same text in upper case.
 #![no_main]
 
-use bose_connect::address::{parse_bdaddr, reverse_ba2str};
+use audiovek::address::{parse_bdaddr, reverse_ba2str};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|s: &str| {

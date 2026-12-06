@@ -39,7 +39,7 @@ permissions:
 #   - doc
 #   - build
 #
-# `bose-connect-gui` needs GTK 4.22 / libadwaita 1.9 / GLib 2.88
+# `audiovek-gui` needs GTK 4.22 / libadwaita 1.9 / GLib 2.88
 # system libraries, far newer than what ubuntu-latest ships. The
 # jobs above therefore exclude it and cover the library + CLI only;
 # the `gui` job checks it inside an Arch Linux container instead.
@@ -66,7 +66,7 @@ jobs:
         with:
           toolchain: stable
           components: clippy
-      - run: cargo clippy --workspace --exclude bose-connect-gui --all-targets -- -D warnings
+      - run: cargo clippy --workspace --exclude audiovek-gui --all-targets -- -D warnings
 
   test:
     name: 'T2 · cargo test --workspace'
@@ -77,7 +77,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
-      - run: cargo test --workspace --exclude bose-connect-gui --all-targets
+      - run: cargo test --workspace --exclude audiovek-gui --all-targets
 
   doc:
     name: 'T2 · cargo doc --no-deps --workspace strict'
@@ -90,7 +90,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
-      - run: cargo doc --no-deps --workspace --exclude bose-connect-gui
+      - run: cargo doc --no-deps --workspace --exclude audiovek-gui
       # Reject tracked build artifacts. Mirrors voxora's `fmt-check`
       # tracked-artifact guard (defensive — Cargo's gitignore
       # already filters `target/` but a copy-pasted `cargo package`
@@ -111,27 +111,27 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
-      - run: cargo build --workspace --exclude bose-connect-gui --release --locked
+      - run: cargo build --workspace --exclude audiovek-gui --release --locked
       - name: Smoke-test the binary --help
         # Sanity check that the CLI parses its arguments. Mirrors
         # the original CMake CI which would just build, never run.
-        run: ./target/release/bose-connect-app-linux --help
+        run: ./target/release/audiovek --help
       - name: Build and run the C example against the generated header
-        # Proves that bose_connect.h compiles as C and links against
+        # Proves that audiovek.h compiles as C and links against
         # the shared library; no device needed.
         run: |
-          cc -std=c99 -Wall -Wextra -Werror -I crates/bose-connect \
-            crates/bose-connect/examples/feature_support.c \
-            -L target/release -lbose_connect -o target/release/feature_support
+          cc -std=c99 -Wall -Wextra -Werror -I crates/audiovek \
+            crates/audiovek/examples/feature_support.c \
+            -L target/release -laudiovek -o target/release/feature_support
           LD_LIBRARY_PATH=target/release ./target/release/feature_support 0x4066
       - name: Upload built binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bose-connect-app-linux-${{ github.sha }}
+          name: audiovek-${{ github.sha }}
           path: |
-            target/release/bose-connect-app-linux
-            target/release/libbose_connect.so*
-            target/release/libbose_connect.a
+            target/release/audiovek
+            target/release/libaudiovek.so*
+            target/release/libaudiovek.a
           if-no-files-found: warn
 
   msrv:
@@ -148,8 +148,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: '1.89'
-      - run: cargo +1.85 test -p bose-connect --all-targets --locked
-      - run: cargo +1.89 check -p bose-connect-cli --all-targets --locked
+      - run: cargo +1.85 test -p audiovek --all-targets --locked
+      - run: cargo +1.89 check -p audiovek-cli --all-targets --locked
 
   coverage:
     name: 'T2 · library coverage (cargo-llvm-cov)'
@@ -165,7 +165,7 @@ jobs:
           toolchain: stable
           components: llvm-tools
       - run: cargo install cargo-llvm-cov --version 0.9.2 --locked
-      - run: cargo llvm-cov -p bose-connect --all-targets --locked --no-report
+      - run: cargo llvm-cov -p audiovek --all-targets --locked --no-report
       - name: Write the coverage table to the job summary
         run: |
           {
@@ -211,10 +211,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -la dist
-          test -s dist/libbose_connect.so
-          test -s dist/libbose_connect.a
-          grep -q 'bose_' dist/bose_connect.h
-          ./dist/bose-connect-app-linux --version
+          test -s dist/libaudiovek.so
+          test -s dist/libaudiovek.a
+          grep -q 'audiovek_' dist/audiovek.h
+          ./dist/audiovek --version
 
   deb:
     name: 'T2 · Debian package (Ubuntu 26.04)'
@@ -240,9 +240,9 @@ jobs:
       - run: packaging/debian/build-deb.sh
       - name: Install the package
         run: |
-          apt-get install -y -qq ./target/debian/bose-connect_*.deb
-          bose-connect-app-linux --help >/dev/null
-          if ldd /usr/bin/bose-connect-gui | grep 'not found'; then exit 1; fi
+          apt-get install -y -qq ./target/debian/audiovek_*.deb
+          audiovek --help >/dev/null
+          if ldd /usr/bin/audiovek-gui | grep 'not found'; then exit 1; fi
 
   flatpak:
     name: 'T2 · Flatpak bundle'
@@ -260,8 +260,8 @@ jobs:
       - run: packaging/flatpak/build-flatpak.sh
       - name: Install the bundle
         run: |
-          flatpak install --user -y --noninteractive ./target/flatpak/bose-connect-gui-*.flatpak
-          flatpak run io.github.airvzxf.bose-connect-app-linux --version
+          flatpak install --user -y --noninteractive ./target/flatpak/audiovek-gui-*.flatpak
+          flatpak run io.github.airvzxf.audiovek --version
 
   gui:
     name: 'T2 · gui (Arch Linux: GTK 4.22, libadwaita 1.9)'
@@ -282,7 +282,7 @@ jobs:
         with:
           toolchain: stable
           components: clippy
-      - run: cargo clippy -p bose-connect-gui --all-targets --locked -- -D warnings
-      - run: cargo test -p bose-connect-gui --all-targets --locked
-      - run: cargo doc --no-deps -p bose-connect-gui --locked
-      - run: cargo build -p bose-connect-gui --release --locked
+      - run: cargo clippy -p audiovek-gui --all-targets --locked -- -D warnings
+      - run: cargo test -p audiovek-gui --all-targets --locked
+      - run: cargo doc --no-deps -p audiovek-gui --locked
+      - run: cargo build -p audiovek-gui --release --locked

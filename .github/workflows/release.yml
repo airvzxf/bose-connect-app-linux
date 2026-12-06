@@ -140,7 +140,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deb
-          path: target/debian/bose-connect_*.deb
+          path: target/debian/audiovek_*.deb
           if-no-files-found: error
 
   flatpak:
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak
-          path: target/flatpak/bose-connect-gui-*.flatpak
+          path: target/flatpak/audiovek-gui-*.flatpak
           if-no-files-found: error
 
   publish:
@@ -172,7 +172,7 @@ jobs:
     needs: [validate-tag-input, verify-tag-reachability, deb, flatpak]
     # Deployment rules on the `release` environment only allow `v*`
     # tags and `main` (workflow_dispatch). crates.io's trusted
-    # publisher for bose-connect is bound to this workflow file and
+    # publisher for audiovek is bound to this workflow file and
     # this environment.
     environment: release
     permissions:
@@ -200,7 +200,7 @@ jobs:
         # The GUI needs a newer GTK than ubuntu-latest ships and is
         # not part of the release artefacts; ci.yml checks it in an
         # Arch Linux container.
-        run: cargo build --workspace --exclude bose-connect-gui --release --locked
+        run: cargo build --workspace --exclude audiovek-gui --release --locked
 
       - name: 'Sanity: cbindgen header is well-formed'
         # `cargo doc` exercises the build.rs and would surface any
@@ -208,8 +208,8 @@ jobs:
         # (with verification) builds the library exactly as crates.io
         # and docs.rs will, before anything is published.
         run: |
-          cargo doc --no-deps --workspace --exclude bose-connect-gui
-          cargo package -p bose-connect --locked
+          cargo doc --no-deps --workspace --exclude audiovek-gui
+          cargo package -p audiovek --locked
 
       - name: Build release artefacts
         # Build everything the release ships *before* publishing to
@@ -217,15 +217,15 @@ jobs:
         # without a matching GitHub Release.
         run: |
           set -euo pipefail
-          cargo build --release --locked -p bose-connect-cli
-          # rlib + cdylib (libbose_connect.so), per the crate's [lib].
-          cargo build --release --locked -p bose-connect --lib
+          cargo build --release --locked -p audiovek-cli
+          # rlib + cdylib (libaudiovek.so), per the crate's [lib].
+          cargo build --release --locked -p audiovek --lib
           # Static library for C/C++ consumers. `--crate-type` is a
           # `cargo rustc` flag; `cargo build` does not accept it.
-          cargo rustc --release --locked -p bose-connect --lib --crate-type staticlib
-          ls -la target/release/bose-connect-app-linux \
-                 target/release/libbose_connect.so \
-                 target/release/libbose_connect.a
+          cargo rustc --release --locked -p audiovek --lib --crate-type staticlib
+          ls -la target/release/audiovek \
+                 target/release/libaudiovek.so \
+                 target/release/libaudiovek.a
 
       - name: Download the Debian package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -243,14 +243,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          cp target/release/bose-connect-app-linux release/
-          cp target/release/libbose_connect.so release/
-          cp target/release/libbose_connect.a release/
+          cp target/release/audiovek release/
+          cp target/release/libaudiovek.so release/
+          cp target/release/libaudiovek.a release/
           # build.rs writes the cbindgen header next to the crate when
           # building inside the git checkout.
-          cp crates/bose-connect/bose_connect.h release/
-          cp deb/bose-connect_*.deb release/
-          cp flatpak/bose-connect-gui-*.flatpak release/
+          cp crates/audiovek/audiovek.h release/
+          cp deb/audiovek_*.deb release/
+          cp flatpak/audiovek-gui-*.flatpak release/
           (cd release && sha256sum -b -- * > SHA256SUMS)
 
       - name: Authenticate with crates.io (trusted publishing)
@@ -277,12 +277,12 @@ jobs:
           # `publish = false`. Idempotent so a re-run (for example
           # after a failed GitHub Release step) does not fail on
           # "version already exists".
-          VERSION="$(cargo pkgid -p bose-connect | sed 's/.*[#@]//')"
-          if curl -fsS -A "bose-connect release workflow" \
-               "https://crates.io/api/v1/crates/bose-connect/${VERSION}" >/dev/null 2>&1; then
-            echo "bose-connect ${VERSION} is already on crates.io; skipping publish"
+          VERSION="$(cargo pkgid -p audiovek | sed 's/.*[#@]//')"
+          if curl -fsS -A "audiovek release workflow" \
+               "https://crates.io/api/v1/crates/audiovek/${VERSION}" >/dev/null 2>&1; then
+            echo "audiovek ${VERSION} is already on crates.io; skipping publish"
           else
-            cargo publish -p bose-connect --locked
+            cargo publish -p audiovek --locked
           fi
 
       - name: Create GitHub Release
@@ -295,10 +295,10 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            release/bose-connect-app-linux
-            release/libbose_connect.so
-            release/libbose_connect.a
-            release/bose_connect.h
-            release/bose-connect_*.deb
-            release/bose-connect-gui-*.flatpak
+            release/audiovek
+            release/libaudiovek.so
+            release/libaudiovek.a
+            release/audiovek.h
+            release/audiovek_*.deb
+            release/audiovek-gui-*.flatpak
             release/SHA256SUMS

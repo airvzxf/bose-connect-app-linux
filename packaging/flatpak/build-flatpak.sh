@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Build the Flatpak bundle of the window:
-#   target/flatpak/bose-connect-gui-<version>-<arch>.flatpak
+#   target/flatpak/audiovek-gui-<version>-<arch>.flatpak
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-id=io.github.airvzxf.bose-connect-app-linux
+id=io.github.airvzxf.audiovek
 out=target/flatpak
 flathub=https://dl.flathub.org/repo/flathub.flatpakrepo
 version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-bundle="$out/bose-connect-gui-$version-$(flatpak --default-arch).flatpak"
+bundle="$out/audiovek-gui-$version-$(flatpak --default-arch).flatpak"
 
 builder=(flatpak-builder)
 if ! command -v flatpak-builder >/dev/null; then

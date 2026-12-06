@@ -88,28 +88,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "autocfg"
-version = "1.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
-
-[[package]]
-name = "bitflags"
-version = "2.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
-
-[[package]]
-name = "block2"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
-dependencies = [
- "objc2",
-]
-
-[[package]]
-name = "bose-connect"
+name = "audiovek"
 version = "0.10.0"
 dependencies = [
  "cbindgen",
@@ -119,21 +98,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "bose-connect-cli"
+name = "audiovek-cli"
 version = "0.10.0"
 dependencies = [
  "anyhow",
- "bose-connect",
+ "audiovek",
  "clap",
  "zbus",
 ]
 
 [[package]]
-name = "bose-connect-gui"
+name = "audiovek-gui"
 version = "0.10.0"
 dependencies = [
  "anyhow",
- "bose-connect",
+ "audiovek",
  "cairo-rs",
  "chrono",
  "directories",
@@ -156,6 +135,27 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unic-langid",
+]
+
+[[package]]
+name = "autocfg"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+
+[[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
+name = "block2"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
+dependencies = [
+ "objc2",
 ]
 
 [[package]]

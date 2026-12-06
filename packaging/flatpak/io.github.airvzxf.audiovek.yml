@@ -1,0 +1,48 @@
+# Flatpak of the GTK 4 window. See packaging/README.md.
+id: io.github.airvzxf.audiovek
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: audiovek-gui
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # RFCOMM sockets: the kernel only opens Bluetooth sockets in the
+  # host's network namespace.
+  - --allow=bluetooth
+  - --share=network
+  - --system-talk-name=org.bluez
+  # `pactl` restarts the audio stream after a party-mode change.
+  - --socket=pulseaudio
+  # Media players, tray icon and notifications.
+  - --talk-name=org.mpris.MediaPlayer2.*
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  # Cargo downloads the crates while building.
+  build-args:
+    - --share=network
+  env:
+    CARGO_HOME: /run/build/audiovek-gui/cargo
+modules:
+  - name: audiovek-gui
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --locked -p audiovek-gui
+      - install -Dm755 target/release/audiovek-gui -t /app/bin
+      - install -Dm644 packaging/linux/desktop/audiovek-gui.desktop /app/share/applications/$FLATPAK_ID.desktop
+      - install -Dm644 packaging/linux/metainfo/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 packaging/linux/icons/hicolor/scalable/apps/audiovek-gui.svg /app/share/icons/hicolor/scalable/apps/$FLATPAK_ID.svg
+      - install -Dm644 packaging/linux/icons/hicolor/symbolic/apps/audiovek-gui.svg /app/share/icons/hicolor/symbolic/apps/$FLATPAK_ID-symbolic.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - .git
+          - .flatpak-builder

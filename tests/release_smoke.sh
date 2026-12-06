@@ -26,8 +26,8 @@ cd "$repo_root"
 cargo build --workspace --release --locked
 
 # 2. Spot-check the version output.
-version=$(cargo pkgid -p bose-connect-gui | sed 's/.*[#@]//')
-./target/release/bose-connect-gui --version | grep -qx "bose-connect-gui ${version}"
+version=$(cargo pkgid -p audiovek-gui | sed 's/.*[#@]//')
+./target/release/audiovek-gui --version | grep -qx "audiovek-gui ${version}"
 
 # 3. Capture the StatusNotifierWatcher `Register` call on the
 #    session bus. Run `dbus-monitor` in the background so it
@@ -42,7 +42,7 @@ sleep 1
 #    the run with `timeout` so this stays well-behaved on CI
 #    boxes where the binary would otherwise try to open a
 #    window under no display server.
-timeout 30s env RUST_LOG=info ./target/release/bose-connect-gui \
+timeout 30s env RUST_LOG=info ./target/release/audiovek-gui \
     --mock-tick-ms 250 \
     --low-battery-test \
     --headless \

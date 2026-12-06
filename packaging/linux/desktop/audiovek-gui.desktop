@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=AudioVek
+GenericName=Bluetooth Headphone Controller
+Comment=Control Bose Bluetooth headphones and speakers
+# The packages install this file as io.github.airvzxf.audiovek.desktop
+# and the icon under the same name in the hicolor theme.
+Icon=io.github.airvzxf.audiovek
+Exec=audiovek-gui
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=Bose;Bluetooth;Headphones;QuietComfort;SoundLink;
+StartupNotify=true
+StartupWMClass=io.github.airvzxf.audiovek
+SingleMainWindow=true

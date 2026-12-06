@@ -4,28 +4,28 @@ The GUI needs GTK 4.22, libadwaita 1.9 and GLib 2.88 or newer. Arch
 Linux (and CachyOS, Manjaro), Ubuntu 26.04 and Fedora 44 ship them;
 Debian 13 does not.
 
-The Debian package and the Arch package `bose-connect-gui` install:
+The Debian package and the Arch package `audiovek-gui` install:
 
-* the window: `/usr/bin/bose-connect-gui`
-* the command line tool: `/usr/bin/bose-connect-app-linux` (Debian
-  only; on Arch it is the `bose-connect-cli` package)
+* the window: `/usr/bin/audiovek-gui`
+* the command line tool: `/usr/bin/audiovek` (Debian
+  only; on Arch it is the `audiovek-cli` package)
 * launcher entry:
-  `/usr/share/applications/io.github.airvzxf.bose-connect-app-linux.desktop`
+  `/usr/share/applications/io.github.airvzxf.audiovek.desktop`
 * AppStream metadata:
-  `/usr/share/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml`
+  `/usr/share/metainfo/io.github.airvzxf.audiovek.metainfo.xml`
 * the icon:
-  `/usr/share/icons/hicolor/scalable/apps/io.github.airvzxf.bose-connect-app-linux.svg`
+  `/usr/share/icons/hicolor/scalable/apps/io.github.airvzxf.audiovek.svg`
 * the symbolic icon:
-  `/usr/share/icons/hicolor/symbolic/apps/io.github.airvzxf.bose-connect-app-linux-symbolic.svg`
+  `/usr/share/icons/hicolor/symbolic/apps/io.github.airvzxf.audiovek-symbolic.svg`
 * tab completion for the window:
-  `/usr/share/bash-completion/completions/bose-connect-gui`
+  `/usr/share/bash-completion/completions/audiovek-gui`
 
-The C library (`libbose_connect.so`, `bose_connect.h`) stays a
+The C library (`libaudiovek.so`, `audiovek.h`) stays a
 release asset for developers; the packages do not install it.
 
 The desktop file, the metainfo and the icons live in `linux/`. The
 names matter: the window's application id and its notifications use
-`io.github.airvzxf.bose-connect-app-linux`, and KDE Plasma finds the
+`io.github.airvzxf.audiovek`, and KDE Plasma finds the
 notification's icon and name only through a desktop file of that
 name.
 
@@ -34,10 +34,10 @@ name.
 Two recipes, one per AUR package; both build the release tarball of
 the tag `v<pkgver>`:
 
-* `aur/bose-connect-gui/PKGBUILD`: the window. It does not use the
+* `aur/audiovek-gui/PKGBUILD`: the window. It does not use the
   command line tool and does not depend on it.
-* `aur/bose-connect-cli/PKGBUILD`: the command line tool alone,
-  `/usr/bin/bose-connect-app-linux`. It needs neither GTK nor
+* `aur/audiovek-cli/PKGBUILD`: the command line tool alone,
+  `/usr/bin/audiovek`. It needs neither GTK nor
   libadwaita.
 
 From the recipe's folder:
@@ -54,12 +54,12 @@ and commit the result before the AUR upload.
 ## Debian and Ubuntu (`cargo deb`)
 
 The configuration is the `[package.metadata.deb]` table of
-`crates/bose-connect-gui/Cargo.toml`. Build it with:
+`crates/audiovek-gui/Cargo.toml`. Build it with:
 
 ```bash
 packaging/debian/build-deb.sh
-# → target/debian/bose-connect_<version>-1_amd64.deb
-sudo apt install ./target/debian/bose-connect_*.deb
+# → target/debian/audiovek_<version>-1_amd64.deb
+sudo apt install ./target/debian/audiovek_*.deb
 ```
 
 The script installs the pinned `cargo-deb` if needed, builds both
@@ -72,11 +72,11 @@ Build it on the oldest release it should install on (Ubuntu 26.04):
 
 ## Fedora (`rpm/`)
 
-One spec, `rpm/bose-connect.spec`, builds the release tarball of the
+One spec, `rpm/audiovek.spec`, builds the release tarball of the
 tag `v<Version>` into two packages, split like the AUR ones:
 
-* `bose-connect-gui`: the window, with the files listed above.
-* `bose-connect-cli`: the command line tool alone.
+* `audiovek-gui`: the window, with the files listed above.
+* `audiovek-cli`: the command line tool alone.
 
 Fedora 44 is the first release with the GTK and libadwaita the window
 needs. Cargo downloads the crates while building, so the build needs
@@ -87,21 +87,21 @@ podman run --rm -it -v "$PWD/packaging/rpm:/work:Z" \
     registry.fedoraproject.org/fedora:44 bash
 dnf -y install rpm-build rpmdevtools dnf-plugins-core
 cd /work && rpmdev-setuptree
-spectool -g -R bose-connect.spec
-dnf -y builddep bose-connect.spec
-rpmbuild -ba bose-connect.spec
-# → ~/rpmbuild/RPMS/x86_64/bose-connect-{gui,cli}-<version>-1.fc44.x86_64.rpm
+spectool -g -R audiovek.spec
+dnf -y builddep audiovek.spec
+rpmbuild -ba audiovek.spec
+# → ~/rpmbuild/RPMS/x86_64/audiovek-{gui,cli}-<version>-1.fc44.x86_64.rpm
 ```
 
-The COPR project is `airvzxf/bose-connect`, with the
+The COPR project is `airvzxf/audiovek`, with the
 `fedora-44-x86_64` and `fedora-44-aarch64` chroots. It needs "Enable
 internet access during builds", and a new build takes the raw URL of
 the spec on `main`, which COPR downloads together with the tarball it
 names:
 
 ```bash
-copr-cli build bose-connect \
-    https://raw.githubusercontent.com/airvzxf/bose-connect-app-linux/main/packaging/rpm/bose-connect.spec
+copr-cli build audiovek \
+    https://raw.githubusercontent.com/airvzxf/audiovek/main/packaging/rpm/audiovek.spec
 ```
 
 On each release, set `Version`, reset `Release` to 1 and add a
@@ -109,15 +109,15 @@ On each release, set `Version`, reset `Release` to 1 and add a
 
 ## Flatpak (`flatpak/`)
 
-`flatpak/io.github.airvzxf.bose-connect-app-linux.yml` builds the
+`flatpak/io.github.airvzxf.audiovek.yml` builds the
 window from this checkout on the GNOME 51 runtime, so it also runs on
 distributions without GTK 4.22. Cargo downloads the crates while
 building. Build the bundle with:
 
 ```bash
 packaging/flatpak/build-flatpak.sh
-# → target/flatpak/bose-connect-gui-<version>-x86_64.flatpak
-flatpak install --user ./target/flatpak/bose-connect-gui-*.flatpak
+# → target/flatpak/audiovek-gui-<version>-x86_64.flatpak
+flatpak install --user ./target/flatpak/audiovek-gui-*.flatpak
 ```
 
 The script needs `flatpak` and `flatpak-builder` (or the Flatpak
@@ -133,6 +133,6 @@ window hides the `mpris-proxy` notice and the button that sets
 
 ```bash
 appstreamcli validate --no-net \
-    packaging/linux/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
-desktop-file-validate packaging/linux/desktop/bose-connect-gui.desktop
+    packaging/linux/metainfo/io.github.airvzxf.audiovek.metainfo.xml
+desktop-file-validate packaging/linux/desktop/audiovek-gui.desktop
 ```

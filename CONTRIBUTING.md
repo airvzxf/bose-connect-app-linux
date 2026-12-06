@@ -21,8 +21,8 @@ Follow this simple steps to start the adventure:
 
 ## Translating the GUI
 
-The graphical interface (`crates/bose-connect-gui`) uses [Fluent][fluent].
-Each language is one file in `crates/bose-connect-gui/locales/`, named
+The graphical interface (`crates/audiovek-gui`) uses [Fluent][fluent].
+Each language is one file in `crates/audiovek-gui/locales/`, named
 after its language code: `en.ftl` (English, the source language and the
 fallback), `es.ftl` (Spanish). The GUI follows the desktop language
 (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`) and shows English for
@@ -34,11 +34,11 @@ To add a language, for example French:
 2. Translate the text after each `=`. Keep the message ids (left of
    the `=`), the `{ $name }` arguments, and the brand names (Bose,
    Bose Connect, BlueZ, RFCOMM) as they are.
-3. Run `cargo test -p bose-connect-gui`: it fails if a file does not
+3. Run `cargo test -p audiovek-gui`: it fails if a file does not
    parse or does not have exactly the messages of `en.ftl`.
 4. Check it in the window: `LC_ALL=fr_FR.UTF-8 cargo run -p
-   bose-connect-gui`. Without a Bose device, add
-   `BOSE_CONNECT_GUI_SIMULATOR=1` to see every setting.
+   audiovek-gui`. Without a Bose device, add
+   `AUDIOVEK_GUI_SIMULATOR=1` to see every setting.
 
 No code change is needed: the build embeds every `.ftl` file it finds.
 When you add or change a message in the code, add it to `en.ftl` and
@@ -73,12 +73,12 @@ covers the library and the command line tool; the window needs GTK
 4.22 and libadwaita 1.9, which Debian does not ship yet.
 
 ```bash
-docker build --target build -t bose-connect-build .
+docker build --target build -t audiovek-build .
 
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/src/target/docker \
-  bose-connect-build \
-  cargo test --workspace --exclude bose-connect-gui --all-targets --locked
+  audiovek-build \
+  cargo test --workspace --exclude audiovek-gui --all-targets --locked
 ```
 
 `CARGO_TARGET_DIR` keeps the container's build apart from the host's
@@ -89,7 +89,7 @@ with `--userns=keep-id` (on SELinux hosts, also mount with
 To build only the release files, see "Docker" in the
 [README][readme-build].
 
-[new-issue]: https://github.com/airvzxf/bose-connect-app-linux/issues/new
+[new-issue]: https://github.com/airvzxf/audiovek/issues/new
 
 [fork-a-repo]: https://help.github.com/articles/fork-a-repo/
 

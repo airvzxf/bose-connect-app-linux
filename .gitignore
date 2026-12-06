@@ -24,10 +24,13 @@
 **/*.pdb
 **/*.d
 
-# Auto-generated header — kept under `crates/bose-connect/bose_connect.h`
+# Auto-generated header — kept under `crates/audiovek/audiovek.h`
 # so cbindgen's per-build copy is reproducible, but ignore any
 # stray copies elsewhere.
-**/bose_connect.h
+**/audiovek.h
 
 # OS artefacts
 Thumbs.db
+
+# Python bytecode of the examples
+__pycache__/
