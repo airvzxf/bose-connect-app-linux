@@ -116,6 +116,14 @@ jobs:
         # Sanity check that the CLI parses its arguments. Mirrors
         # the original CMake CI which would just build, never run.
         run: ./target/release/bose-connect-app-linux --help
+      - name: Build and run the C example against the generated header
+        # Proves that bose_connect.h compiles as C and links against
+        # the shared library; no device needed.
+        run: |
+          cc -std=c99 -Wall -Wextra -Werror -I crates/bose-connect \
+            crates/bose-connect/examples/feature_support.c \
+            -L target/release -lbose_connect -o target/release/feature_support
+          LD_LIBRARY_PATH=target/release ./target/release/feature_support 0x4066
       - name: Upload built binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
