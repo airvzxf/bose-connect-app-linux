@@ -1,4 +1,4 @@
-# Agent notes — Bose Connect for Linux (Rust port)
+# Agent notes — AudioVek (Rust port)
 
 Notes for AI agents (and humans) working on this repository.
 Conventions, validation gauntlet, and the migration-from-C
@@ -19,7 +19,7 @@ cargo build --workspace --release --locked
 Locally these also cover the graphical user interface (GUI) crate,
 which needs the development files of the widget toolkit (GTK) 4.22,
 libadwaita 1.9 and GLib 2.88. CI runs them on `ubuntu-latest` with
-`--exclude bose-connect-gui` (its GTK is too old) and checks the GUI
+`--exclude audiovek-gui` (its GTK is too old) and checks the GUI
 separately in an Arch Linux container (the `gui` job).
 
 The CI uses `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1`
@@ -46,22 +46,22 @@ cargo-llvm-cov and writes the per-file table (`protocol.rs` included)
 to the job summary, plus `lcov.info` as an artifact. Locally:
 
 ```bash
-cargo llvm-cov -p bose-connect --all-targets            # table
-cargo llvm-cov -p bose-connect --all-targets --open     # HTML report
+cargo llvm-cov -p audiovek --all-targets            # table
+cargo llvm-cov -p audiovek --all-targets --open     # HTML report
 ```
 
 ## Repository layout
 
 See `README.md` for the layout diagram. The short version:
 
-* `crates/bose-connect` — library crate. **Public Rust API** lives
+* `crates/audiovek` — library crate. **Public Rust API** lives
   in `lib.rs` (the `BoseDevice` driver). The Bose protocol
   commands live in `protocol.rs` and are generic over the
-  [`BoseIo`](crates/bose-connect/src/io.rs) trait so the integration
+  [`BoseIo`](crates/audiovek/src/io.rs) trait so the integration
   tests can drive them over a `UnixStream` pair instead of needing
   a real headset. The C ABI lives in `ffi.rs` (gated behind
   `cfg(feature = "ffi")`, default-on).
-* `crates/bose-connect-cli` — `bose-connect-app-linux` binary,
+* `crates/audiovek-cli` — `audiovek` binary,
   clap-based CLI. Per-invocation connection lifecycle, just like
   the original `main.c`.
 * `.github/workflows/` — see README.
@@ -73,10 +73,10 @@ from the C source files in the `main` branch's git history:
 
 | Rust module                                   | C source                                |
 | --------------------------------------------- | --------------------------------------- |
-| `crates/bose-connect/src/protocol.rs`        | `src/library/based.c`                   |
-| `crates/bose-connect/src/connection.rs`      | `src/main.c::get_socket` + `init_connection` |
-| `crates/bose-connect/src/address.rs`          | `src/library/bluetooth.c`               |
-| `crates/bose-connect/src/util.rs`             | `src/library/util.c`                    |
+| `crates/audiovek/src/protocol.rs`        | `src/library/based.c`                   |
+| `crates/audiovek/src/connection.rs`      | `src/main.c::get_socket` + `init_connection` |
+| `crates/audiovek/src/address.rs`          | `src/library/bluetooth.c`               |
+| `crates/audiovek/src/util.rs`             | `src/library/util.c`                    |
 
 The replies are the exception: `protocol.rs` parses every reply
 from its `block, function, operator, length` header instead of a
@@ -93,7 +93,7 @@ firmware 1.6.7 and are recorded in `docs/protocol.md` and in the
 touched the C source on `main`) is the source of truth. If a
 packet byte disagrees between the two implementations, the C
 version wins — the integration tests in
-`crates/bose-connect/tests/protocol_roundtrip.rs` are there to
+`crates/audiovek/tests/protocol_roundtrip.rs` are there to
 catch accidental drift, but they can only encode what *we
 already documented*. When in doubt, run the binary against a
 real Bose headphone and capture the on-wire bytes (the
@@ -182,7 +182,7 @@ Security / code-scanning tabs only.
 3. `git push origin v0.1.0`. This triggers `release.yml`.
 4. The release workflow validates the tag shape, verifies
    reachability from `main`, builds the binary + C FFI library,
-   publishes `bose-connect` to crates.io, and creates the GitHub
+   publishes `audiovek` to crates.io, and creates the GitHub
    Release with the binary + header attached.
 
 Publishing to crates.io uses trusted publishing: the `publish` job
@@ -190,7 +190,7 @@ runs in the `release` environment (deployment rules: `v*` tags and
 `main`) and exchanges its OpenID Connect (OIDC) token for a 30-minute
 crates.io token with `rust-lang/crates-io-auth-action`. The crate's
 trusted publisher on crates.io is bound to
-`airvzxf/bose-connect-app-linux`, `release.yml` and the `release`
+`airvzxf/audiovek`, `release.yml` and the `release`
 environment; renaming the workflow file or the environment breaks it.
 If that exchange fails, the job falls back to a `CARGO_REGISTRY_TOKEN`
 repository secret when one is configured.

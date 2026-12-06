@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/airvzxf/audiovek-gui">
+    <file>icons/hicolor/scalable/apps/audiovek-gui.svg</file>
+    <file>icons/hicolor/symbolic/apps/audiovek-gui.svg</file>
+    <file>menus/app-menu.ui</file>
+    <file>style.css</file>
+  </gresource>
+</gresources>

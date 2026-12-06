@@ -1,5 +1,5 @@
 [package]
-name = "bose-connect-fuzz"
+name = "audiovek-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2021"
@@ -10,7 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-bose-connect = { path = "../crates/bose-connect", default-features = false }
+audiovek = { path = "../crates/audiovek", default-features = false }
 
 # Its own workspace, so the stable gauntlet (`cargo ... --workspace`)
 # never builds these nightly-only targets.

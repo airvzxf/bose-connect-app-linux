@@ -1,8 +1,8 @@
 # Screenshots
 
-Visual artefacts of the Bose Connect for Linux GUI build.
+Visual artefacts of the AudioVek GUI build.
 
-## `bose-connect-mockup.png`
+## `audiovek-mockup.png`
 
 A faithful PNG rendering of the wireframe the engineering team
 agreed on before writing any widget code. Hand-drawn with
@@ -10,7 +10,7 @@ agreed on before writing any widget code. Hand-drawn with
 or having a Bluetooth headset on hand. Used as the canonical
 visual reference inside the team.
 
-## `bose-connect-canvas.png` and `bose-connect-canvas.ppm`
+## `audiovek-canvas.png` and `audiovek-canvas.ppm`
 
 The actual `cairo::ImageSurface` produced by `--headless
 --screenshot /tmp/bose-screenshot.ppm`. The PPM is the raw output
@@ -56,13 +56,13 @@ dbus-monitor --session \
 
 ```bash
 # 1. Run the headless smoke test, which writes the PPM.
-RUST_LOG=info target/debug/bose-connect-gui \
+RUST_LOG=info target/debug/audiovek-gui \
     --headless --run-secs 3 \
-    --screenshot screenshots/bose-connect-canvas.ppm
+    --screenshot screenshots/audiovek-canvas.ppm
 
 # 2. Convert the PPM to a real PNG.
-magick screenshots/bose-connect-canvas.ppm \
-    -depth 8 PNG24:screenshots/bose-connect-canvas.png
+magick screenshots/audiovek-canvas.ppm \
+    -depth 8 PNG24:screenshots/audiovek-canvas.png
 
 # 3. The mockup is checked in so the wireframe stays close to
 #    the implementation. Touch it only when the implementation

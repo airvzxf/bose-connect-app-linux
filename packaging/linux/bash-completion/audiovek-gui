@@ -1,0 +1,32 @@
+# bash-completion for the `audiovek-gui` binary
+# Install to /usr/share/bash-completion/completions/audiovek-gui
+# (or ~/.local/share/bash-completion/completions/audiovek-gui for
+# user-only). Then `audiovek-gui --<TAB>` works.
+_audiovek_gui() {
+    local cur prev opts
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+
+    opts="--headless --dump-tree
+          --help -h --version -V
+          --screenshot --address --run-secs"
+
+    case "${prev}" in
+        --screenshot)
+            # File path completion is the shell's default; nothing
+            # else to do here.
+            return 0
+            ;;
+        --address|--run-secs)
+            # These all take a value; let the shell complete the
+            # argument normally.
+            return 0
+            ;;
+    esac
+
+    if [[ "${cur}" == -* ]] ; then
+        COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+        return 0
+    fi
+}
+complete -F _audiovek_gui audiovek-gui

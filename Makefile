@@ -1,4 +1,4 @@
-# Top-level Makefile for the `bose-connect-app-linux` workspace.
+# Top-level Makefile for the `audiovek` workspace.
 #
 # Goals:
 #   * GNU autotools conventions: PREFIX, DESTDIR, BINDIR, DATADIR.
@@ -17,14 +17,14 @@ ARCH               := $(shell uname -m)
 BUILD              ?= release
 PROFILE_DIR        := $(if $(filter release,$(BUILD)),release,debug)
 TARGET_DIR         := target/$(PROFILE_DIR)
-BINARY_NAME        := bose-connect-gui
+BINARY_NAME        := audiovek-gui
 BINARY_PATH        := $(TARGET_DIR)/$(BINARY_NAME)
 
-CRATE_TOP          := crates/bose-connect-gui
+CRATE_TOP          := crates/audiovek-gui
 RESOURCE_DIR       := $(CRATE_TOP)/resources
 PACKAGING_LINUX    := packaging/linux
 DESKTOP_FILE       := $(PACKAGING_LINUX)/desktop/$(BINARY_NAME).desktop
-METAINFO_FILE      := $(PACKAGING_LINUX)/metainfo/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
+METAINFO_FILE      := $(PACKAGING_LINUX)/metainfo/io.github.airvzxf.audiovek.metainfo.xml
 BASH_COMPLETION    := $(PACKAGING_LINUX)/bash-completion/$(BINARY_NAME)
 ICON_SCALABLE      := $(PACKAGING_LINUX)/icons/hicolor/scalable/apps/$(BINARY_NAME).svg
 ICON_SYMBOLIC      := $(PACKAGING_LINUX)/icons/hicolor/symbolic/apps/$(BINARY_NAME).svg
@@ -70,7 +70,7 @@ DEST_MAN_DIR       := $(DESTDIR)$(MANDIR)/man1
 INSTALLED_FILES := \
     $(DEST_BINDIR)/$(BINARY_NAME) \
     $(DEST_APPS_DIR)/$(BINARY_NAME).desktop \
-    $(DEST_METAINFO_DIR)/io.github.airvzxf.bose-connect-app-linux.metainfo.xml \
+    $(DEST_METAINFO_DIR)/io.github.airvzxf.audiovek.metainfo.xml \
     $(DEST_ICON_SCAL_DIR)/$(BINARY_NAME).svg \
     $(DEST_ICON_SYM_DIR)/$(BINARY_NAME).svg \
     $(DEST_BASH_COMP_DIR)/$(BINARY_NAME) \
@@ -148,7 +148,7 @@ smoke: build ## The release-build smoke test (`tests/release_smoke.sh`)
 
 .PHONY: doc
 doc: ## Build crate docs (no-deps)
-	$(CARGO) doc -p bose-connect-gui --no-deps
+	$(CARGO) doc -p audiovek-gui --no-deps
 
 .PHONY: fmt
 fmt: ## Run cargo fmt --check (no write)
@@ -207,7 +207,7 @@ install: ## Install binary, .desktop, icons, bash completion, metainfo
 	@mkdir -p $(DEST_BASH_COMP_DIR)
 	install -m 0755 $(BINARY_PATH)  $(DEST_BINDIR)/$(BINARY_NAME)
 	install -m 0644 $(DESKTOP_FILE)   $(DEST_APPS_DIR)/$(BINARY_NAME).desktop
-	install -m 0644 $(METAINFO_FILE) $(DEST_METAINFO_DIR)/io.github.airvzxf.bose-connect-app-linux.metainfo.xml
+	install -m 0644 $(METAINFO_FILE) $(DEST_METAINFO_DIR)/io.github.airvzxf.audiovek.metainfo.xml
 	install -m 0644 $(ICON_SCALABLE) $(DEST_ICON_SCAL_DIR)/$(BINARY_NAME).svg
 	install -m 0644 $(ICON_SYMBOLIC) $(DEST_ICON_SYM_DIR)/$(BINARY_NAME).svg
 	install -m 0644 $(BASH_COMPLETION) $(DEST_BASH_COMP_DIR)/$(BINARY_NAME)
@@ -272,11 +272,11 @@ reinstall-user: ## Reinstall into ~/.local
 
 .PHONY: deb
 deb: build ## Build a Debian package (requires cargo-deb)
-	cargo deb -p bose-connect-gui --no-build
+	cargo deb -p audiovek-gui --no-build
 
 .PHONY: arch
 arch: ## Build an Arch package (requires cargo-aur)
-	@echo "Use the existing PKGBUILD in packaging/aur/<package>/ — `cd packaging/aur/bose-connect-gui && makepkg`"
+	@echo "Use the existing PKGBUILD in packaging/aur/<package>/ — `cd packaging/aur/audiovek-gui && makepkg`"
 
 # ----------------------------------------------------------------------------
 # Cleaning

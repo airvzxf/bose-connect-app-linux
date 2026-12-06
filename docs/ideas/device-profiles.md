@@ -150,7 +150,7 @@ implementation.
 ## Spike findings
 
 The spike moved the 14 `has_*` predicates of `protocol.rs` into one
-table, `crates/bose-connect/src/profile.rs`, without changing who gets
+table, `crates/audiovek/src/profile.rs`, without changing who gets
 a feature: `tests/capability_matrix.rs` pins every predicate against
 every known product and a few unknown ids, before and after the move.
 
@@ -193,9 +193,9 @@ Answers to the open questions:
 * **Probing unknown features.** Not by default: a probe costs a
   request and can upset a fragile device. An explicit command could do
   it and print the result as evidence for a profile.
-* **C API.** `bose_connect_feature_support(id, feature)` returns the
-  three states as an integer (`BOSE_CONNECT_SUPPORT_*`), with one
-  `BOSE_CONNECT_FEATURE_*` number per feature. The numbers are part of
+* **C API.** `audiovek_feature_support(id, feature)` returns the
+  three states as an integer (`AUDIOVEK_SUPPORT_*`), with one
+  `AUDIOVEK_FEATURE_*` number per feature. The numbers are part of
   the ABI: new features get new numbers at the end.
 
 The next step moved the differences that were still scattered:

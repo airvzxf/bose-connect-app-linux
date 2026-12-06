@@ -59,13 +59,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
-name = "bitflags"
-version = "2.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
-
-[[package]]
-name = "bose-connect"
+name = "audiovek"
 version = "0.10.0"
 dependencies = [
  "cbindgen",
@@ -74,12 +68,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "bose-connect-fuzz"
+name = "audiovek-fuzz"
 version = "0.0.0"
 dependencies = [
- "bose-connect",
+ "audiovek",
  "libfuzzer-sys",
 ]
+
+[[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "cbindgen"
