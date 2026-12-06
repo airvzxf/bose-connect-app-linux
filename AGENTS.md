@@ -59,8 +59,9 @@ See `README.md` for the layout diagram. The short version:
   commands live in `protocol.rs` and are generic over the
   [`BoseIo`](crates/audiovek/src/io.rs) trait so the integration
   tests can drive them over a `UnixStream` pair instead of needing
-  a real headset. The C ABI lives in `ffi.rs` (gated behind
-  `cfg(feature = "ffi")`, default-on).
+  a real headset. The foreign function interface (FFI) layer,
+  which exports the C application binary interface (ABI), lives
+  in `ffi.rs` (gated behind `cfg(feature = "ffi")`, default-on).
 * `crates/audiovek-cli` — `audiovek` binary,
   clap-based CLI. Per-invocation connection lifecycle, just like
   the original `main.c`.
@@ -141,7 +142,8 @@ will look like the one that crashed it.
 
 ## Bluetooth address byte order
 
-The `BdAddr` type stores bytes in **canonical MSB-first** order
+The `BdAddr` type stores bytes in **canonical most significant
+byte first (MSB-first)** order
 (`b[0]` is the most-significant byte as printed in
 "AA:BB:CC:DD:EE:FF"). The Bose device emits addresses in this
 same order over the wire, so no byte swapping is needed. The
@@ -157,7 +159,7 @@ inverses of each other, not to any byte reversal.
   lint output is the entire point.
 * `test`, `doc`, `build` → `stable`. Build/test must keep passing
   against whatever stable is current at release time, otherwise
-  the MSRV gate is a fiction.
+  the minimum supported Rust version (MSRV) gate is a fiction.
 * `release.yml` → `stable`. Reproducible release artefacts are a
   deliberate goal.
 
