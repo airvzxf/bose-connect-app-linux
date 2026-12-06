@@ -6,6 +6,10 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+### Added
+
+* Packaging: the COPR repository also builds for Fedora 45.
+
 ## [0.11.0][] - 2026-12-05
 
 ### Added
