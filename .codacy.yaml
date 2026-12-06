@@ -1,0 +1,27 @@
+---
+# The Codacy workflow (.github/workflows/codacy-analysis.yml) runs every
+# tool with its default rules. These exclusions only drop files that a
+# tool cannot read correctly, so its reports are false positives.
+engines:
+  # GTK CSS (@define-color, alpha(), GTK node names such as headerbar)
+  # is not web CSS: both tools fail to parse it.
+  csslint:
+    exclude_paths:
+      - "crates/audiovek-gui/resources/style.css"
+  stylelint:
+    exclude_paths:
+      - "crates/audiovek-gui/resources/style.css"
+  # The MISRA C rules (one exit point, no stdio) do not fit an example
+  # program that prints to the terminal.
+  cppcheck:
+    exclude_paths:
+      - "crates/audiovek/examples/**"
+  # Loads the Django plugin and reports E5110 on any Python file.
+  pylintpython3:
+    exclude_paths:
+      - "crates/audiovek/examples/**"
+  # Expects an agent persona and a split into modules, which do not fit
+  # a contributor guide.
+  agentlinter:
+    exclude_paths:
+      - "AGENTS.md"

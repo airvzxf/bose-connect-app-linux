@@ -316,12 +316,13 @@ same command (`podman build ...`).
 
 The `.github/workflows/` directory contains:
 
-| File              | Purpose                                                  |
-| ----------------- | -------------------------------------------------------- |
-| `ci.yml`          | Rust CI: fmt, clippy, test, doc, release build          |
-| `codeql.yml`      | GitHub CodeQL security analysis                          |
-| `cargo-audit.yml` | RustSec advisory scanner, nightly                        |
-| `release.yml`     | Tag-triggered release: crates.io publish + GitHub release with binary artefacts |
+| File                  | Purpose                                                                         |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `ci.yml`              | Rust CI: fmt, clippy, test, doc, release build                                  |
+| `codeql.yml`          | GitHub CodeQL security analysis                                                 |
+| `codacy-analysis.yml` | Codacy static analysis, uploaded to code scanning                               |
+| `cargo-audit.yml`     | RustSec advisory scanner, nightly                                               |
+| `release.yml`         | Tag-triggered release: crates.io publish + GitHub release with binary artefacts |
 
 ## Coming from the C version
 
