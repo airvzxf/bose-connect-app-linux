@@ -24,8 +24,8 @@ the project uses [Semantic Versioning](https://semver.org/).
   profile's three states as an integer (`BOSE_CONNECT_SUPPORT_SUPPORTED`,
   `_UNSUPPORTED`, `_UNKNOWN`, or `_INVALID_FEATURE` for a number it does
   not know), with one `BOSE_CONNECT_FEATURE_*` constant per feature.
-* Library examples: `device_tour` in Rust and `device_info.py` in Python
-  with `ctypes`.
+* Library examples: `device_tour` in Rust, `device_info.py` in Python
+  with `ctypes`, and `feature_support.c` in C (built and run in CI).
 * `util::parse_hex_packet()` in the library: the parser of
   `--send-packet`, shared by the CLI and the C API.
 * `Dockerfile` that builds the CLI and the C library without a local
@@ -45,6 +45,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+* `bose_connect.h` compiles as C again: `BoseConnectHandle` is an
+  opaque type instead of a struct with a field C could not see.
 * `--remove-device`, `--connect-device` and `--disconnect-device` wait
   up to 3 s for the device to start answering, instead of taking 1 s of
   silence as success.

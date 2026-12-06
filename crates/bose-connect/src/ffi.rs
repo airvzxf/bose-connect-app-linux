@@ -86,8 +86,8 @@ impl BoseFfiResult {
     }
 }
 
-/// Opaque handle to an open Bose connection.
-#[repr(C)]
+/// Opaque handle to an open Bose connection. Not `#[repr(C)]`: C
+/// sees only a forward declaration and uses it through a pointer.
 pub struct BoseConnectHandle {
     conn: Connection,
 }
