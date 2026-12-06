@@ -6,6 +6,8 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased][]
 
+## [0.11.0][] - 2026-12-05
+
 ### Added
 
 * `--probe` in the CLI: reads every feature nobody has tested on the
@@ -589,7 +591,8 @@ First Rust release: a port of the original C implementation, with the
 `bose-connect` library, the `bose-connect-app-linux` CLI and a C FFI
 (`bose_connect.h`).
 
-[Unreleased]: https://github.com/airvzxf/audiovek/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/airvzxf/audiovek/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/airvzxf/audiovek/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/airvzxf/bose-connect-app-linux/compare/v0.7.0...v0.8.0
