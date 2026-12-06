@@ -45,6 +45,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::connection::Connection;
 use crate::error::BoseError;
+use crate::profile::{self, Feature, Support};
 use crate::protocol as p;
 use crate::types::{
     AutoOff, BdAddr, NoiseCancelling, Pairing, PromptLanguage, SelfVoice, MAX_NAME_LEN,
@@ -481,6 +482,99 @@ pub extern "C" fn bose_connect_has_noise_cancelling(device_id: u16) -> c_int {
 }
 
 // ---------------------------------------------------------------------------
+// Device profiles
+// ---------------------------------------------------------------------------
+
+/// [`bose_connect_feature_support`]: the device rejects or ignores the
+/// feature, verified on hardware.
+pub const BOSE_CONNECT_SUPPORT_UNSUPPORTED: c_int = 0;
+/// [`bose_connect_feature_support`]: the device answers the feature,
+/// verified on hardware.
+pub const BOSE_CONNECT_SUPPORT_SUPPORTED: c_int = 1;
+/// [`bose_connect_feature_support`]: never tested on this product (or
+/// the product has no profile). Not the same as unsupported.
+pub const BOSE_CONNECT_SUPPORT_UNKNOWN: c_int = 2;
+/// [`bose_connect_feature_support`]: the feature number is not one of
+/// the `BOSE_CONNECT_FEATURE_*` values this library knows.
+pub const BOSE_CONNECT_SUPPORT_INVALID_FEATURE: c_int = -1;
+
+/// Noise cancelling levels of `01 06` (QC35 series).
+pub const BOSE_CONNECT_FEATURE_NOISE_CANCELLING: c_int = 0;
+/// Stepped noise cancelling of `01 05` (NC 700).
+pub const BOSE_CONNECT_FEATURE_NOISE_CANCELLING_STEPS: c_int = 1;
+/// Remembered step, favourites and motion auto-off.
+pub const BOSE_CONNECT_FEATURE_NC_SETTINGS: c_int = 2;
+/// Self voice (`01 0b`).
+pub const BOSE_CONNECT_FEATURE_SELF_VOICE: c_int = 3;
+/// Named audio modes of block `1f`.
+pub const BOSE_CONNECT_FEATURE_AUDIO_MODES: c_int = 4;
+/// Writable audio-mode slots.
+pub const BOSE_CONNECT_FEATURE_CUSTOM_AUDIO_MODES: c_int = 5;
+/// Equalizer (`01 07`).
+pub const BOSE_CONNECT_FEATURE_EQUALIZER: c_int = 6;
+/// Battery-level prompt at power-on.
+pub const BOSE_CONNECT_FEATURE_BATTERY_PROMPT: c_int = 7;
+/// Immersive audio (`05 0f`).
+pub const BOSE_CONNECT_FEATURE_IMMERSIVE_AUDIO: c_int = 8;
+/// Automatic play and pause (`01 18`).
+pub const BOSE_CONNECT_FEATURE_AUTO_PLAY_PAUSE: c_int = 9;
+/// Automatic call answering (`01 1b`).
+pub const BOSE_CONNECT_FEATURE_AUTO_ANSWER: c_int = 10;
+/// Earcup or button shortcut (`01 09`).
+pub const BOSE_CONNECT_FEATURE_SHORTCUT: c_int = 11;
+/// Pairing mode on and off (`04 08`).
+pub const BOSE_CONNECT_FEATURE_PAIRING_TOGGLE: c_int = 12;
+/// Party and stereo mode with a second speaker.
+pub const BOSE_CONNECT_FEATURE_PARTY_MODE: c_int = 13;
+/// The play/pause and pause media keys. `UNSUPPORTED` means the device
+/// must not be sent them.
+pub const BOSE_CONNECT_FEATURE_PAUSE_KEY: c_int = 14;
+
+/// The [`Feature`] behind a `BOSE_CONNECT_FEATURE_*` number. The
+/// numbers are part of the C ABI: never renumber one, only add new
+/// ones at the end.
+fn feature_from_c(feature: c_int) -> Option<Feature> {
+    Some(match feature {
+        BOSE_CONNECT_FEATURE_NOISE_CANCELLING => Feature::NoiseCancelling,
+        BOSE_CONNECT_FEATURE_NOISE_CANCELLING_STEPS => Feature::NoiseCancellingSteps,
+        BOSE_CONNECT_FEATURE_NC_SETTINGS => Feature::NcSettings,
+        BOSE_CONNECT_FEATURE_SELF_VOICE => Feature::SelfVoice,
+        BOSE_CONNECT_FEATURE_AUDIO_MODES => Feature::AudioModes,
+        BOSE_CONNECT_FEATURE_CUSTOM_AUDIO_MODES => Feature::CustomAudioModes,
+        BOSE_CONNECT_FEATURE_EQUALIZER => Feature::Equalizer,
+        BOSE_CONNECT_FEATURE_BATTERY_PROMPT => Feature::BatteryPrompt,
+        BOSE_CONNECT_FEATURE_IMMERSIVE_AUDIO => Feature::ImmersiveAudio,
+        BOSE_CONNECT_FEATURE_AUTO_PLAY_PAUSE => Feature::AutoPlayPause,
+        BOSE_CONNECT_FEATURE_AUTO_ANSWER => Feature::AutoAnswer,
+        BOSE_CONNECT_FEATURE_SHORTCUT => Feature::Shortcut,
+        BOSE_CONNECT_FEATURE_PAIRING_TOGGLE => Feature::PairingToggle,
+        BOSE_CONNECT_FEATURE_PARTY_MODE => Feature::PartyMode,
+        BOSE_CONNECT_FEATURE_PAUSE_KEY => Feature::PauseKey,
+        _ => return None,
+    })
+}
+
+/// Whether the product `device_id` has `feature`, in three states:
+/// `BOSE_CONNECT_SUPPORT_SUPPORTED`, `BOSE_CONNECT_SUPPORT_UNSUPPORTED`
+/// or `BOSE_CONNECT_SUPPORT_UNKNOWN` (never tested, or a product
+/// without a profile). Returns `BOSE_CONNECT_SUPPORT_INVALID_FEATURE`
+/// when `feature` is not a `BOSE_CONNECT_FEATURE_*` value.
+///
+/// `device_id` is the product id from `bose_connect_get_device_id`.
+/// Does not require a handle and sends nothing to the device.
+#[no_mangle]
+pub extern "C" fn bose_connect_feature_support(device_id: u16, feature: c_int) -> c_int {
+    match feature_from_c(feature) {
+        None => BOSE_CONNECT_SUPPORT_INVALID_FEATURE,
+        Some(f) => match profile::support(device_id, f) {
+            Support::Supported => BOSE_CONNECT_SUPPORT_SUPPORTED,
+            Support::Unsupported => BOSE_CONNECT_SUPPORT_UNSUPPORTED,
+            Support::Unknown => BOSE_CONNECT_SUPPORT_UNKNOWN,
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Paired-device commands
 // ---------------------------------------------------------------------------
 
@@ -627,3 +721,88 @@ const _: usize = MAX_NAME_LEN;
 const _: usize = MAX_NUM_DEVICES;
 #[allow(dead_code)]
 const _: u8 = PromptLanguage::En as u8;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{QC_ULTRA_HEADPHONES, SOUNDLINK_COLOR_II};
+
+    /// The C number of every feature. A new `Feature` variant breaks
+    /// this match until it gets a number in the C API.
+    fn feature_to_c(feature: Feature) -> c_int {
+        match feature {
+            Feature::NoiseCancelling => BOSE_CONNECT_FEATURE_NOISE_CANCELLING,
+            Feature::NoiseCancellingSteps => BOSE_CONNECT_FEATURE_NOISE_CANCELLING_STEPS,
+            Feature::NcSettings => BOSE_CONNECT_FEATURE_NC_SETTINGS,
+            Feature::SelfVoice => BOSE_CONNECT_FEATURE_SELF_VOICE,
+            Feature::AudioModes => BOSE_CONNECT_FEATURE_AUDIO_MODES,
+            Feature::CustomAudioModes => BOSE_CONNECT_FEATURE_CUSTOM_AUDIO_MODES,
+            Feature::Equalizer => BOSE_CONNECT_FEATURE_EQUALIZER,
+            Feature::BatteryPrompt => BOSE_CONNECT_FEATURE_BATTERY_PROMPT,
+            Feature::ImmersiveAudio => BOSE_CONNECT_FEATURE_IMMERSIVE_AUDIO,
+            Feature::AutoPlayPause => BOSE_CONNECT_FEATURE_AUTO_PLAY_PAUSE,
+            Feature::AutoAnswer => BOSE_CONNECT_FEATURE_AUTO_ANSWER,
+            Feature::Shortcut => BOSE_CONNECT_FEATURE_SHORTCUT,
+            Feature::PairingToggle => BOSE_CONNECT_FEATURE_PAIRING_TOGGLE,
+            Feature::PartyMode => BOSE_CONNECT_FEATURE_PARTY_MODE,
+            Feature::PauseKey => BOSE_CONNECT_FEATURE_PAUSE_KEY,
+        }
+    }
+
+    /// The numbers are the C ABI: 0..=14, each one once, and each maps
+    /// back to the feature it came from.
+    #[test]
+    fn feature_numbers_round_trip() {
+        for n in 0..=14 {
+            let f = feature_from_c(n).expect("every number up to 14 is a feature");
+            assert_eq!(feature_to_c(f), n);
+        }
+        for n in [-1, 15, 255, c_int::MIN, c_int::MAX] {
+            assert_eq!(feature_from_c(n), None);
+            assert_eq!(
+                bose_connect_feature_support(QC_ULTRA_HEADPHONES, n),
+                BOSE_CONNECT_SUPPORT_INVALID_FEATURE
+            );
+        }
+    }
+
+    /// Every product and feature answers what the profile says.
+    #[test]
+    fn support_matches_the_profile() {
+        let ids = profile::PROFILES
+            .iter()
+            .map(|p| p.product_id)
+            .chain([0x0000, 0x4021, 0xffff]);
+        for id in ids {
+            for n in 0..=14 {
+                let want = match profile::support(id, feature_from_c(n).unwrap()) {
+                    Support::Supported => BOSE_CONNECT_SUPPORT_SUPPORTED,
+                    Support::Unsupported => BOSE_CONNECT_SUPPORT_UNSUPPORTED,
+                    Support::Unknown => BOSE_CONNECT_SUPPORT_UNKNOWN,
+                };
+                assert_eq!(bose_connect_feature_support(id, n), want, "{id:#06x} {n}");
+            }
+        }
+    }
+
+    /// A few values pinned by hand, so a change in the table shows here.
+    #[test]
+    fn known_answers() {
+        assert_eq!(
+            bose_connect_feature_support(0x4020, BOSE_CONNECT_FEATURE_NOISE_CANCELLING),
+            BOSE_CONNECT_SUPPORT_SUPPORTED
+        );
+        assert_eq!(
+            bose_connect_feature_support(QC_ULTRA_HEADPHONES, BOSE_CONNECT_FEATURE_PAUSE_KEY),
+            BOSE_CONNECT_SUPPORT_UNSUPPORTED
+        );
+        assert_eq!(
+            bose_connect_feature_support(SOUNDLINK_COLOR_II, BOSE_CONNECT_FEATURE_PARTY_MODE),
+            BOSE_CONNECT_SUPPORT_SUPPORTED
+        );
+        assert_eq!(
+            bose_connect_feature_support(0x1234, BOSE_CONNECT_FEATURE_SELF_VOICE),
+            BOSE_CONNECT_SUPPORT_UNKNOWN
+        );
+    }
+}
