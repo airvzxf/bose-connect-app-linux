@@ -36,15 +36,15 @@ block  function  operator  length  payload (length bytes)
 
 Operators seen:
 
-| Operator | Meaning    | Direction                                   |
-| -------- | ---------- | ------------------------------------------- |
-| `01`     | GET        | request                                     |
-| `02`     | SET        | request                                     |
-| `03`     | STATUS     | reply with the current value                |
-| `04`     | ERROR      | reply; the first payload byte is a code     |
+| Operator | Meaning    | Direction                                                      |
+| -------- | ---------- | -------------------------------------------------------------- |
+| `01`     | GET        | request                                                        |
+| `02`     | SET        | request                                                        |
+| `03`     | STATUS     | reply with the current value                                   |
+| `04`     | ERROR      | reply; the first payload byte is a code                        |
 | `05`     | (action)   | request that starts an action: status dump, connect, media key |
-| `06`     | RESULT     | reply; the action finished                  |
-| `07`     | PROCESSING | reply; more packets follow                  |
+| `06`     | RESULT     | reply; the action finished                                     |
+| `07`     | PROCESSING | reply; more packets follow                                     |
 
 The library reads every reply from its header (`check_reply` and
 `read_response` in `protocol.rs`), including the commands whose C code
@@ -56,17 +56,17 @@ each request the bytes still waiting in the socket are dropped
 
 Error codes seen (first payload byte of an ERROR packet):
 
-| Code | Meaning (inferred)                 | Where                                                    |
-| ---- | ---------------------------------- | -------------------------------------------------------- |
-| `03` | block does not exist               | GET `xx 00` of an unknown block (QC Ultra)               |
-| `04` | function does not exist            | unknown functions (QC Ultra)                             |
-| `05` | function cannot be read this way   | e.g. `00 04`, `1f 01` (QC Ultra)                         |
-| `06` | value out of range                 | volume, equalizer; audio-mode slot ≥ 4 (QC45)            |
-| `08` | invalid slot / not available now   | audio-mode slot ≥ 10; `01 05` while the mode is modified (QC Ultra) |
-| `0b` | not a paired source                | connect to the device's own or an unknown address (all three) |
-| `0c` | function locked / busy             | media keys and the equalizer on the QC Ultra, see below; music status with unknown music |
-| `0d` | a started action failed            | connect to its own address, after PROCESSING (QC Ultra)  |
-| `18` | access denied                      | blocks `08`, `16`–`1a` (QC Ultra); probably need authentication |
+| Code | Meaning (inferred)               | Where                                                                                    |
+| ---- | -------------------------------- | ---------------------------------------------------------------------------------------- |
+| `03` | block does not exist             | GET `xx 00` of an unknown block (QC Ultra)                                               |
+| `04` | function does not exist          | unknown functions (QC Ultra)                                                             |
+| `05` | function cannot be read this way | e.g. `00 04`, `1f 01` (QC Ultra)                                                         |
+| `06` | value out of range               | volume, equalizer; audio-mode slot ≥ 4 (QC45)                                            |
+| `08` | invalid slot / not available now | audio-mode slot ≥ 10; `01 05` while the mode is modified (QC Ultra)                      |
+| `0b` | not a paired source              | connect to the device's own or an unknown address (all three)                            |
+| `0c` | function locked / busy           | media keys and the equalizer on the QC Ultra, see below; music status with unknown music |
+| `0d` | a started action failed          | connect to its own address, after PROCESSING (QC Ultra)                                  |
+| `18` | access denied                    | blocks `08`, `16`–`1a` (QC Ultra); probably need authentication                          |
 
 ### Unsolicited packets
 
