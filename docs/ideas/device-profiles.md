@@ -193,9 +193,10 @@ Answers to the open questions:
 * **Probing unknown features.** Not by default: a probe costs a
   request and can upset a fragile device. An explicit command could do
   it and print the result as evidence for a profile.
-* **C API.** The C API exposes only `bose_connect_has_noise_cancelling`
-  today. A later step can add `bose_connect_feature_support(id,
-  feature)` returning the three states as an integer.
+* **C API.** `bose_connect_feature_support(id, feature)` returns the
+  three states as an integer (`BOSE_CONNECT_SUPPORT_*`), with one
+  `BOSE_CONNECT_FEATURE_*` number per feature. The numbers are part of
+  the ABI: new features get new numbers at the end.
 
 The next step moved the differences that were still scattered:
 

@@ -20,6 +20,10 @@ the project uses [Semantic Versioning](https://semver.org/).
   group, marked "(experimental)"). An untested setting that does not
   answer is left empty instead of dropping the connection. Features
   the device is known not to have stay hidden.
+* `bose_connect_feature_support(device_id, feature)` in the C API: the
+  profile's three states as an integer (`BOSE_CONNECT_SUPPORT_SUPPORTED`,
+  `_UNSUPPORTED`, `_UNKNOWN`, or `_INVALID_FEATURE` for a number it does
+  not know), with one `BOSE_CONNECT_FEATURE_*` constant per feature.
 * Library examples: `device_tour` in Rust and `device_info.py` in Python
   with `ctypes`.
 * `util::parse_hex_packet()` in the library: the parser of

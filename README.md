@@ -206,6 +206,10 @@ cargo build --release -p bose-connect
 # The resulting .so is at target/release/libbose_connect.so
 ```
 
+`bose_connect_feature_support(device_id, feature)` tells whether a
+product has a feature without talking to it: supported, unsupported,
+or unknown (never tested on that product).
+
 [`device_info.py`](crates/bose-connect/examples/device_info.py) uses it
 from Python with `ctypes`:
 
