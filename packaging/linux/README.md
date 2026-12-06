@@ -28,10 +28,10 @@ application launcher, the notifications flow, and the
 # Validate the AppStream XML against the spec
 appstreamcli validate \
     --no-net \
-    packaging/linux/io.github.airvzxf.audiovek.metainfo.xml
+    packaging/linux/metainfo/io.github.airvzxf.audiovek.metainfo.xml
 
 # Validate the .desktop against the freedesktop spec
-desktop-file-validate packaging/linux/audiovek-gui.desktop
+desktop-file-validate packaging/linux/desktop/audiovek-gui.desktop
 ```
 
 The `cargo` smoke-test (`--headless`) does not exercise these
