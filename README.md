@@ -166,6 +166,7 @@ Advanced:
       --watch <SECONDS>    Print what the device sends on its own (button presses, battery, setting changes) for this many seconds
       --channel <CHANNEL>  RFCOMM channel to use instead of the automatic choice (8, then 2, then 1)
       --experimental       Also use the features nobody has tested on this device: setters warn, and --device-status marks them "(experimental)"
+      --probe              Read every feature nobody has tested on this device and print each request and reply, as evidence for its profile. Only read requests are sent; nothing on the device changes
       --send-packet <HEX>  Send a raw hex packet (e.g. `0a1b2c3d`) and print the response
 
 Paired devices:
@@ -342,6 +343,23 @@ one nobody has tested on it yet, with a message that says which. Pass
 sends it, and `--device-status` also reads the untested settings and
 marks them `(experimental)`. A read the device does not answer takes a
 few seconds.
+
+`--probe` asks the device about every untested feature at once, with
+read requests only, and prints each request with the reply, the error
+code or `no answer`:
+
+```text
+$ bose-connect-app-linux --probe AA:BB:CC:DD:EE:FF
+Probe of Bose product 0x4021, firmware 1.2.3:
+	self voice: > 01 0b 01 00 < 01 0b 03 03 01 02 0f
+	equalizer: > 01 07 01 00 < 01 07 04 01 05 (error 0x05)
+	...
+```
+
+A reply suggests the feature is there; an error code suggests it is
+not. Neither is proof that the feature works: that takes a try with
+`--experimental`. Custom audio modes and the pause key are not probed,
+since only a write or an action would test them.
 
 The GUI does the same with "Experimental features" in its menu, off by
 default: the untested features then appear in an "Experimental" group

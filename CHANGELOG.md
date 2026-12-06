@@ -8,6 +8,11 @@ the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+* `--probe` in the CLI: reads every feature nobody has tested on the
+  device and prints each request with the reply, the error code or
+  `no answer`, as evidence for its profile. Only read requests are
+  sent. `protocol::probe`, `Feature::ALL` and
+  `Feature::probe_functions()` in the library do the work.
 * `--experimental` in the CLI: a feature nobody has tested on the
   device is refused unless it is given, and then sent with a warning;
   `--device-status` also reads the untested settings, marked

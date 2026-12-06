@@ -100,6 +100,56 @@ impl Feature {
             Feature::PauseKey => "pause key",
         }
     }
+
+    /// Every feature, in the order of the C API numbers
+    /// (`BOSE_CONNECT_FEATURE_*`).
+    pub const ALL: [Feature; 15] = [
+        Feature::NoiseCancelling,
+        Feature::NoiseCancellingSteps,
+        Feature::NcSettings,
+        Feature::SelfVoice,
+        Feature::AudioModes,
+        Feature::CustomAudioModes,
+        Feature::Equalizer,
+        Feature::BatteryPrompt,
+        Feature::ImmersiveAudio,
+        Feature::AutoPlayPause,
+        Feature::AutoAnswer,
+        Feature::Shortcut,
+        Feature::PairingToggle,
+        Feature::PartyMode,
+        Feature::PauseKey,
+    ];
+
+    /// The `block, function` pairs a probe reads to test the feature,
+    /// each with the read request `<block> <function> 01 00`
+    /// ([`crate::protocol::probe`]).
+    ///
+    /// The battery prompt shares `01 03` with the prompt language, which
+    /// every product answers: there the clue is the reply's length, the
+    /// prompt being the last byte of the longer payload.
+    ///
+    /// Empty when no read answers the question: custom audio modes are
+    /// a write, and the pause key is an action that can lock media
+    /// control (see [`Feature::PauseKey`]), so neither is ever probed.
+    pub fn probe_functions(self) -> &'static [(u8, u8)] {
+        match self {
+            Feature::NoiseCancelling => &[(0x01, 0x06)],
+            Feature::NoiseCancellingSteps => &[(0x01, 0x05)],
+            Feature::NcSettings => &[(0x01, 0x0e), (0x01, 0x0f), (0x01, 0x14)],
+            Feature::SelfVoice => &[(0x01, 0x0b)],
+            Feature::AudioModes => &[(0x1f, 0x03)],
+            Feature::Equalizer => &[(0x01, 0x07)],
+            Feature::BatteryPrompt => &[(0x01, 0x03)],
+            Feature::ImmersiveAudio => &[(0x05, 0x0f)],
+            Feature::AutoPlayPause => &[(0x01, 0x18)],
+            Feature::AutoAnswer => &[(0x01, 0x1b)],
+            Feature::Shortcut => &[(0x01, 0x09)],
+            Feature::PairingToggle => &[(0x04, 0x08)],
+            Feature::PartyMode => &[(0x04, 0x0b)],
+            Feature::CustomAudioModes | Feature::PauseKey => &[],
+        }
+    }
 }
 
 /// What is known about one product.
