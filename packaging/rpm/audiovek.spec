@@ -10,7 +10,7 @@
 # `rpmbuild -ba audiovek.spec`.
 
 Name:           audiovek
-Version:        0.10.0
+Version:        0.11.0
 Release:        1%{?dist}
 Summary:        Control Bose Bluetooth headphones and speakers
 License:        AGPL-3.0-or-later
@@ -109,6 +109,9 @@ appstream-util validate-relax --nonet \
 %{_bindir}/audiovek
 
 %changelog
+* Sat Dec 05 2026 Israel Roldan <israel.alberto.rv@gmail.com> - 0.11.0-1
+- Version 0.11.0: the project is now called AudioVek.
+
 * Fri Dec 04 2026 Israel Roldan <israel.alberto.rv@gmail.com> - 0.10.0-1
 - Version 0.10.0.
 
