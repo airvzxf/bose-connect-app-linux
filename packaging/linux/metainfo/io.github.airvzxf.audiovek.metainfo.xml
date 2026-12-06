@@ -71,6 +71,11 @@
     <binary>audiovek-gui</binary>
   </provides>
   <releases>
+    <release version="0.11.1" date="2026-12-06" urgency="low">
+      <description>
+        <p>Software centres read the application details correctly again, including the old application ids it replaces. Fedora 45 gets packages too.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-05" urgency="medium">
       <description>
         <p>The project is now called AudioVek: new name, new application id and new package names. The window moves your settings to the new folder on its first start. An "Experimental features" option in the menu shows the settings nobody has tested on your device yet.</p>
